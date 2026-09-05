@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { ConfirmDialog } from "@/components/DeleteExpenseDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -85,45 +86,86 @@ function TransactionsPage() {
         }
       />
 
-      <div className="card-surface mb-4 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-5">
-        <div className="relative sm:col-span-2 xl:col-span-1">
-          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            className="pl-9"
-            placeholder="Search expenses"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+      <div className="card-surface mb-4 p-4">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="relative sm:col-span-2 xl:col-span-1">
+            <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              className="pl-9"
+              placeholder="Search expenses"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+
+          <div className="grid gap-2">
+            <Label>Category</Label>
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger>
+                <SelectValue placeholder="Category" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All categories</SelectItem>
+                {CATEGORIES.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="from-date">From Date</Label>
+            <Input
+              id="from-date"
+              type="date"
+              placeholder="Start date"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="to-date">To Date</Label>
+            <Input
+              id="to-date"
+              type="date"
+              placeholder="End date"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            />
+          </div>
+
+          <div className="grid gap-2">
+            <Label>Sort</Label>
+            <Select value={sort} onValueChange={(v) => setSort(v as "newest" | "oldest")}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="newest">Newest first</SelectItem>
+                <SelectItem value="oldest">Oldest first</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-        <Select value={category} onValueChange={setCategory}>
-          <SelectTrigger>
-            <SelectValue placeholder="Category" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All categories</SelectItem>
-            {CATEGORIES.map((c) => (
-              <SelectItem key={c} value={c}>
-                {c}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Input
-          type="date"
-          aria-label="From date"
-          value={from}
-          onChange={(e) => setFrom(e.target.value)}
-        />
-        <Input type="date" aria-label="To date" value={to} onChange={(e) => setTo(e.target.value)} />
-        <Select value={sort} onValueChange={(v) => setSort(v as "newest" | "oldest")}>
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="newest">Newest first</SelectItem>
-            <SelectItem value="oldest">Oldest first</SelectItem>
-          </SelectContent>
-        </Select>
+
+        <div className="mt-3 flex justify-end">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={!(query || category !== "all" || from || to)}
+            onClick={() => {
+              setQuery("");
+              setCategory("all");
+              setFrom("");
+              setTo("");
+            }}
+          >
+            Clear Filters
+          </Button>
+        </div>
       </div>
 
       {!loaded ? (
