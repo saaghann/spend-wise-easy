@@ -1,0 +1,259 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { AppLayout, PageHeader } from "@/components/AppLayout";
+import { EmptyState } from "@/components/EmptyState";
+import { ConfirmDialog } from "@/components/DeleteExpenseDialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { CATEGORIES, deleteExpense, useExpenses, useExpensesLoaded } from "@/lib/expenses";
+import { formatMoney, useSettings } from "@/lib/settings";
+
+export const Route = createFileRoute("/transactions")({
+  head: () => ({
+    meta: [
+      { title: "Transactions — SpendWise Expense History" },
+      {
+        name: "description",
+        content: "Search, filter, sort, edit and delete every expense you have recorded.",
+      },
+      { property: "og:title", content: "Transactions — SpendWise Expense History" },
+      {
+        property: "og:description",
+        content: "Search, filter and manage your full expense history in one place.",
+      },
+    ],
+  }),
+  component: TransactionsPage,
+});
+
+function TransactionsPage() {
+  const expenses = useExpenses();
+  const loaded = useExpensesLoaded();
+  const settings = useSettings();
+  const navigate = useNavigate();
+
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("all");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [sort, setSort] = useState<"newest" | "oldest">("newest");
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+
+  const money = (n: number) => formatMoney(n, settings);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return expenses
+      .filter((e) => (q ? e.title.toLowerCase().includes(q) || e.notes?.toLowerCase().includes(q) : true))
+      .filter((e) => (category === "all" ? true : e.category === category))
+      .filter((e) => (from ? e.date >= from : true))
+      .filter((e) => (to ? e.date <= to : true))
+      .sort((a, b) => (sort === "newest" ? (a.date < b.date ? 1 : -1) : a.date > b.date ? 1 : -1));
+  }, [expenses, query, category, from, to, sort]);
+
+  const total = filtered.reduce((s, e) => s + e.amount, 0);
+
+  const confirmDelete = () => {
+    if (!pendingDelete) return;
+    deleteExpense(pendingDelete);
+    setPendingDelete(null);
+    toast.success("Expense deleted");
+  };
+
+  return (
+    <AppLayout>
+      <PageHeader
+        title="Transactions"
+        subtitle={`${filtered.length} shown · ${money(total)}`}
+        action={
+          <Button asChild>
+            <Link to="/add">
+              <Plus className="size-4" /> Add Expense
+            </Link>
+          </Button>
+        }
+      />
+
+      <div className="card-surface mb-4 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="relative sm:col-span-2 xl:col-span-1">
+          <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            className="pl-9"
+            placeholder="Search expenses"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+        <Select value={category} onValueChange={setCategory}>
+          <SelectTrigger>
+            <SelectValue placeholder="Category" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All categories</SelectItem>
+            {CATEGORIES.map((c) => (
+              <SelectItem key={c} value={c}>
+                {c}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Input
+          type="date"
+          aria-label="From date"
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+        />
+        <Input type="date" aria-label="To date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <Select value={sort} onValueChange={(v) => setSort(v as "newest" | "oldest")}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="newest">Newest first</SelectItem>
+            <SelectItem value="oldest">Oldest first</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {!loaded ? (
+        <div className="grid gap-2">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-16 w-full rounded-xl" />
+          ))}
+        </div>
+      ) : expenses.length === 0 ? (
+        <EmptyState />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          title="No matching expenses"
+          description="Try a different search term, category or date range."
+          showAction={false}
+        />
+      ) : (
+        <>
+          {/* Desktop table */}
+          <div className="card-surface hidden overflow-hidden md:block">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/60 text-left text-xs text-muted-foreground uppercase">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Date</th>
+                  <th className="px-4 py-3 font-medium">Expense</th>
+                  <th className="px-4 py-3 font-medium">Category</th>
+                  <th className="px-4 py-3 font-medium">Payment</th>
+                  <th className="px-4 py-3 text-right font-medium">Amount</th>
+                  <th className="px-4 py-3 text-right font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {filtered.map((e) => (
+                  <tr key={e.id} className="hover:bg-muted/40">
+                    <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
+                      {new Date(e.date).toLocaleDateString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="font-medium">{e.title}</p>
+                      {e.notes && (
+                        <p className="mt-0.5 text-xs text-muted-foreground">{e.notes}</p>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge variant="secondary">{e.category}</Badge>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">{e.payment_method}</td>
+                    <td className="px-4 py-3 text-right font-semibold">{money(e.amount)}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label="Edit expense"
+                          onClick={() => navigate({ to: "/edit/$id", params: { id: e.id } })}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label="Delete expense"
+                          onClick={() => setPendingDelete(e.id)}
+                        >
+                          <Trash2 className="size-4 text-destructive" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile cards */}
+          <ul className="grid gap-3 md:hidden">
+            {filtered.map((e) => (
+              <li key={e.id} className="card-surface p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{e.title}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {new Date(e.date).toLocaleDateString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })}{" "}
+                      · {e.payment_method}
+                    </p>
+                  </div>
+                  <span className="font-semibold">{money(e.amount)}</span>
+                </div>
+                <div className="mt-3 flex items-center justify-between">
+                  <Badge variant="secondary">{e.category}</Badge>
+                  <div className="flex gap-1">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="Edit expense"
+                      onClick={() => navigate({ to: "/edit/$id", params: { id: e.id } })}
+                    >
+                      <Pencil className="size-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="Delete expense"
+                      onClick={() => setPendingDelete(e.id)}
+                    >
+                      <Trash2 className="size-4 text-destructive" />
+                    </Button>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(o) => !o && setPendingDelete(null)}
+        title="Delete this expense?"
+        description="This expense will be permanently removed from your history."
+        onConfirm={confirmDelete}
+      />
+    </AppLayout>
+  );
+}
