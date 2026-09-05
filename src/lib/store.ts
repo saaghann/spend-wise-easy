@@ -16,9 +16,9 @@ export function createPersistentStore<T>(key: string, initial: T) {
     loaded = true;
     try {
       const raw = window.localStorage.getItem(key);
-      if (raw) value = { ...initial, ...JSON.parse(raw) } as T;
+      value = raw ? ({ ...initial, ...JSON.parse(raw) } as T) : { ...initial };
     } catch {
-      /* ignore corrupt data */
+      value = { ...initial };
     }
     notify();
   };
