@@ -12,7 +12,10 @@ export const Route = createFileRoute("/edit/$id")({
       { title: "Edit Expense — SpendWise" },
       { name: "description", content: "Update the details of an expense you already recorded." },
       { property: "og:title", content: "Edit Expense — SpendWise" },
-      { property: "og:description", content: "Change amount, category, date or notes of an expense." },
+      {
+        property: "og:description",
+        content: "Change amount, category, date or notes of an expense.",
+      },
     ],
   }),
   component: EditExpensePage,
@@ -35,16 +38,17 @@ function EditExpensePage() {
           <EmptyState
             title="Expense not found"
             description="It may have been deleted already."
-            showAction={false}
+            variant="search"
+            actionLabel="Add Expense"
           />
         ) : (
-          <div className="card-surface p-5 sm:p-6">
+          <div className="card-surface p-4 sm:p-6">
             <ExpenseForm
               initial={expense}
               submitLabel="Save changes"
               onSubmit={(values) => {
                 updateExpense(expense.id, values);
-                toast.success("Expense updated");
+                toast.success("Expense updated successfully.");
                 navigate({ to: "/transactions" });
               }}
               onCancel={() => navigate({ to: "/transactions" })}
