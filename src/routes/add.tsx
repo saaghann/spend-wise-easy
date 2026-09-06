@@ -28,12 +28,12 @@ function AddExpensePage() {
   return (
     <AppLayout>
       <PageHeader title="Add Expense" subtitle="Log what you spent — it takes a few seconds." />
-      <div className="card-surface max-w-2xl p-5 sm:p-6">
+      <div className="card-surface max-w-2xl p-4 sm:p-6">
         <ExpenseForm
           submitLabel="Add expense"
           onSubmit={(values) => {
             addExpense(values);
-            toast.success("Expense added");
+            toast.success("Expense added successfully.");
             navigate({ to: "/" });
           }}
           onCancel={() => navigate({ to: "/transactions" })}

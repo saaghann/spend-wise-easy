@@ -27,6 +27,10 @@ const store = createPersistentStore<Settings>("spendwise.settings", {
 export const useSettings = () => store.use();
 export const setSettings = (patch: Partial<Settings>) => store.set({ ...store.get(), ...patch });
 
+export function currencySymbol(code?: string) {
+  return (CURRENCIES.find((c) => c.code === (code ?? store.get().currency)) ?? CURRENCIES[0]).symbol;
+}
+
 export function formatMoney(amount: number, settings?: Settings) {
   const s = settings ?? store.get();
   const cur = CURRENCIES.find((c) => c.code === s.currency) ?? CURRENCIES[0];

@@ -35,21 +35,25 @@ export const Route = createFileRoute("/settings")({
 });
 
 function Row({
+  htmlFor,
   label,
   hint,
   children,
 }: {
+  htmlFor?: string;
   label: string;
   hint?: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-      <div>
-        <Label className="text-sm font-medium">{label}</Label>
-        {hint && <p className="mt-0.5 text-sm text-muted-foreground">{hint}</p>}
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-4">
+      <div className="min-w-0">
+        <Label htmlFor={htmlFor} className="text-sm font-medium">
+          {label}
+        </Label>
+        {hint && <p className="mt-1 text-sm text-muted-foreground">{hint}</p>}
       </div>
-      {children}
+      <div className="shrink-0">{children}</div>
     </div>
   );
 }
@@ -64,11 +68,16 @@ function SettingsPage() {
       <PageHeader title="Settings" subtitle="Personalise SpendWise to suit you." />
 
       <div className="grid max-w-2xl gap-4">
-        <section className="card-surface px-5 py-1">
+        <section className="card-surface px-4 py-1 sm:px-5">
+          <h2 className="sr-only">Preferences</h2>
           <div className="divide-y divide-border">
-            <Row label="Currency" hint="Used everywhere amounts are shown.">
+            <Row
+              htmlFor="currency"
+              label="Currency"
+              hint="Used everywhere amounts are shown, including charts."
+            >
               <Select value={settings.currency} onValueChange={(v) => setSettings({ currency: v })}>
-                <SelectTrigger className="w-40">
+                <SelectTrigger id="currency" className="min-h-11 w-32">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -80,18 +89,28 @@ function SettingsPage() {
                 </SelectContent>
               </Select>
             </Row>
-            <Row label="Show decimals" hint="Display paise/cents in amounts.">
+            <Row
+              htmlFor="decimals"
+              label="Show decimals"
+              hint="Show paise or cents in every amount."
+            >
               <Switch
+                id="decimals"
+                aria-label="Show decimals in amounts"
                 checked={settings.showDecimals}
                 onCheckedChange={(v) => setSettings({ showDecimals: v })}
               />
             </Row>
-            <Row label="Default payment method" hint="Pre-selected when adding an expense.">
+            <Row
+              htmlFor="default-method"
+              label="Default payment method"
+              hint="Pre-selected whenever you add a new expense."
+            >
               <Select
                 value={settings.defaultPaymentMethod}
                 onValueChange={(v) => setSettings({ defaultPaymentMethod: v })}
               >
-                <SelectTrigger className="w-40">
+                <SelectTrigger id="default-method" className="min-h-11 w-36">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -103,8 +122,10 @@ function SettingsPage() {
                 </SelectContent>
               </Select>
             </Row>
-            <Row label="Dark mode" hint="Switch to a darker colour scheme.">
+            <Row htmlFor="dark-mode" label="Dark mode" hint="Switch to a darker colour scheme.">
               <Switch
+                id="dark-mode"
+                aria-label="Enable dark mode"
                 checked={settings.darkMode}
                 onCheckedChange={(v) => setSettings({ darkMode: v })}
               />
@@ -112,15 +133,15 @@ function SettingsPage() {
           </div>
         </section>
 
-        <section className="card-surface p-5">
+        <section className="card-surface p-4 sm:p-5">
           <h2 className="text-base font-semibold">Data</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             You currently have {expenses.length} saved expense{expenses.length === 1 ? "" : "s"}.
-            Clearing removes them all, including the sample data.
+            Clearing removes them all, including the sample data. This cannot be undone.
           </p>
           <Button
             variant="destructive"
-            className="mt-4"
+            className="mt-4 min-h-11 w-full sm:w-auto"
             onClick={() => setConfirmClear(true)}
             disabled={expenses.length === 0}
           >
@@ -132,13 +153,13 @@ function SettingsPage() {
       <ConfirmDialog
         open={confirmClear}
         onOpenChange={setConfirmClear}
-        title="Clear all expense data?"
-        description="Every expense will be permanently deleted. This cannot be undone."
-        confirmLabel="Clear everything"
+        title="Delete all expense data?"
+        description="This will permanently remove all saved expenses."
+        confirmLabel="Delete All"
         onConfirm={() => {
           clearExpenses();
           setConfirmClear(false);
-          toast.success("All expense data cleared");
+          toast.success("All expenses deleted.");
         }}
       />
     </AppLayout>
