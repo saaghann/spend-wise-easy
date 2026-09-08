@@ -1,5 +1,14 @@
 import { Link } from "@tanstack/react-router";
-import { LayoutDashboard, ReceiptText, PlusCircle, Settings, Menu, Wallet } from "lucide-react";
+import {
+  LayoutDashboard,
+  ReceiptText,
+  PlusCircle,
+  Settings,
+  Menu,
+  Wallet,
+  TrendingUp,
+  BarChart3,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { useDarkModeEffect } from "@/lib/settings";
@@ -7,6 +16,8 @@ import { useDarkModeEffect } from "@/lib/settings";
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/transactions", label: "Transactions", icon: ReceiptText },
+  { to: "/income", label: "Income", icon: TrendingUp },
+  { to: "/reports", label: "Reports", icon: BarChart3 },
   { to: "/add", label: "Add Expense", icon: PlusCircle },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
