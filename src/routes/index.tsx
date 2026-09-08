@@ -1,8 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
 import {
   Bar,
   BarChart,
   Cell,
+  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -10,35 +12,56 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { CalendarDays, IndianRupee, Receipt, TrendingUp, Plus } from "lucide-react";
+import {
+  CalendarDays,
+  Receipt,
+  TrendingDown,
+  TrendingUp,
+  Plus,
+  Wallet,
+  Pencil,
+} from "lucide-react";
 import { AppLayout, PageHeader } from "@/components/AppLayout";
 import { EmptyState } from "@/components/EmptyState";
+import { MonthSelector } from "@/components/MonthSelector";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import {
   byCategory,
-  byMonth,
   CATEGORY_COLORS,
   summarize,
   useExpenses,
   useExpensesLoaded,
 } from "@/lib/expenses";
+import { inMonth, totalOf, useIncome } from "@/lib/income";
+import {
+  budgetStatus,
+  currentMonth,
+  lastMonths,
+  monthLabel,
+  setBudget,
+  shortMonthLabel,
+  useBudgets,
+} from "@/lib/budget";
 import { formatMoney, useSettings } from "@/lib/settings";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "SpendWise Dashboard — Track Your Daily Expenses" },
+      { title: "SpendWise Dashboard — Income, Expenses and Budget" },
       {
         name: "description",
         content:
-          "See total, monthly and daily spending at a glance with simple category and monthly charts.",
+          "See your net balance, income, expenses and monthly budget at a glance with simple charts.",
       },
-      { property: "og:title", content: "SpendWise Dashboard — Track Your Daily Expenses" },
+      { property: "og:title", content: "SpendWise Dashboard — Income, Expenses and Budget" },
       {
         property: "og:description",
-        content: "A clean expense tracker with totals, category breakdown and monthly charts.",
+        content: "A clean personal finance dashboard with balance, budget and monthly charts.",
       },
     ],
   }),
@@ -58,11 +81,13 @@ function StatCard({
   value,
   icon: Icon,
   loading,
+  tone,
 }: {
   label: string;
   value: string;
   icon: React.ElementType;
   loading: boolean;
+  tone?: "up" | "down";
 }) {
   return (
     <div className="card-surface flex h-full min-w-0 flex-col justify-between gap-2 p-3.5 sm:p-5">
@@ -78,7 +103,17 @@ function StatCard({
       {loading ? (
         <Skeleton className="h-7 w-24" />
       ) : (
-        <p className="truncate text-xl font-bold tracking-tight sm:text-2xl">{value}</p>
+        <p
+          className={`truncate text-xl font-bold tracking-tight sm:text-2xl ${
+            tone === "up"
+              ? "text-emerald-600 dark:text-emerald-400"
+              : tone === "down"
+                ? "text-destructive"
+                : ""
+          }`}
+        >
+          {value}
+        </p>
       )}
     </div>
   );
@@ -101,14 +136,137 @@ function NoChartData({ message }: { message: string }) {
   );
 }
 
+function BudgetCard({ month, spent }: { month: string; spent: number }) {
+  const settings = useSettings();
+  const budgets = useBudgets();
+  const budget = budgets[month] ?? settings.defaultBudget;
+  const { percent, remaining, level, message } = budgetStatus(budget, spent);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(String(budget));
+  const [error, setError] = useState("");
+  const money = (n: number) => formatMoney(n, settings);
+
+  const save = () => {
+    const value = Number(draft);
+    if (draft.trim() === "" || Number.isNaN(value) || value < 0) {
+      setError("Budget must be 0 or greater.");
+      return;
+    }
+    setBudget(month, value);
+    setError("");
+    setEditing(false);
+  };
+
+  return (
+    <div className="card-surface p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">Monthly Budget · {monthLabel(month)}</h2>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="min-h-10"
+          onClick={() => {
+            setDraft(String(budget));
+            setEditing((v) => !v);
+          }}
+        >
+          <Pencil className="size-4" aria-hidden="true" /> {editing ? "Close" : "Set budget"}
+        </Button>
+      </div>
+
+      {editing && (
+        <div className="mt-3 grid gap-2 sm:max-w-sm">
+          <Label htmlFor="budget-amount">Budget for {monthLabel(month)}</Label>
+          <div className="flex gap-2">
+            <Input
+              id="budget-amount"
+              type="number"
+              min="0"
+              step="1"
+              inputMode="decimal"
+              className="min-h-11"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+            <Button className="min-h-11" onClick={save}>
+              Save
+            </Button>
+          </div>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
+
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div>
+          <p className="text-xs text-muted-foreground">Budget</p>
+          <p className="font-bold tabular-nums">{money(budget)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">Spent</p>
+          <p className="font-bold tabular-nums">{money(spent)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">Remaining</p>
+          <p
+            className={`font-bold tabular-nums ${remaining < 0 ? "text-destructive" : ""}`}
+          >
+            {money(remaining)}
+          </p>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">Used</p>
+          <p className="font-bold tabular-nums">{percent}%</p>
+        </div>
+      </div>
+
+      <Progress value={Math.min(percent, 100)} className="mt-4 h-2.5" />
+      <p
+        className={`mt-3 text-sm ${
+          level === "over"
+            ? "text-destructive"
+            : level === "warning"
+              ? "text-amber-600 dark:text-amber-400"
+              : "text-muted-foreground"
+        }`}
+      >
+        {message}
+      </p>
+    </div>
+  );
+}
+
 function Dashboard() {
   const expenses = useExpenses();
+  const income = useIncome();
   const loaded = useExpensesLoaded();
   const settings = useSettings();
+  const [month, setMonth] = useState(currentMonth());
+
   const stats = summarize(expenses);
-  const categories = byCategory(expenses);
-  const months = byMonth(expenses);
-  const hasMonthData = months.some((m) => m.amount > 0);
+  const totalIncome = totalOf(income);
+  const balance = totalIncome - stats.total;
+
+  const monthExpenses = useMemo(() => inMonth(expenses, month), [expenses, month]);
+  const monthIncome = useMemo(() => inMonth(income, month), [income, month]);
+  const monthExpenseTotal = totalOf(monthExpenses);
+  const monthIncomeTotal = totalOf(monthIncome);
+
+  const categories = byCategory(monthExpenses);
+  const trend = useMemo(
+    () =>
+      lastMonths(6, month).map((key) => ({
+        label: shortMonthLabel(key),
+        income: totalOf(inMonth(income, key)),
+        expenses: totalOf(inMonth(expenses, key)),
+      })),
+    [expenses, income, month],
+  );
+  const hasTrendData = trend.some((t) => t.income > 0 || t.expenses > 0);
+
   const recent = [...expenses]
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
     .slice(0, 6);
@@ -130,27 +288,69 @@ function Dashboard() {
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
-          label="Total Expenses"
-          value={money(stats.total)}
-          icon={IndianRupee}
+          label="Net Balance (Income − Expenses)"
+          value={money(balance)}
+          icon={Wallet}
+          loading={!loaded}
+          tone={balance < 0 ? "down" : "up"}
+        />
+        <StatCard
+          label="Total Income"
+          value={money(totalIncome)}
+          icon={TrendingUp}
           loading={!loaded}
         />
         <StatCard
-          label="This Month"
+          label="Total Expenses"
+          value={money(stats.total)}
+          icon={TrendingDown}
+          loading={!loaded}
+        />
+        <StatCard
+          label="This Month's Expenses"
           value={money(stats.thisMonth)}
           icon={CalendarDays}
           loading={!loaded}
         />
-        <StatCard label="Today" value={money(stats.today)} icon={TrendingUp} loading={!loaded} />
-        <StatCard
-          label="Transactions"
-          value={String(stats.count)}
-          icon={Receipt}
-          loading={!loaded}
-        />
       </div>
 
-      {loaded && expenses.length === 0 ? (
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 sm:mt-6">
+        <MonthSelector month={month} onChange={setMonth} />
+        <p className="text-sm text-muted-foreground">
+          Today: <span className="font-semibold text-foreground">{money(stats.today)}</span> ·{" "}
+          <Receipt className="inline size-3.5" aria-hidden="true" /> {stats.count} transactions
+        </p>
+      </div>
+
+      <div className="mt-3 grid gap-3 sm:gap-4 lg:grid-cols-3">
+        <div className="card-surface grid grid-cols-3 gap-3 p-4 sm:p-5 lg:col-span-1 lg:grid-cols-1">
+          <div>
+            <p className="text-xs text-muted-foreground">Income this month</p>
+            <p className="text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+              {money(monthIncomeTotal)}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">Expenses this month</p>
+            <p className="text-lg font-bold tabular-nums">{money(monthExpenseTotal)}</p>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">Net this month</p>
+            <p
+              className={`text-lg font-bold tabular-nums ${
+                monthIncomeTotal - monthExpenseTotal < 0 ? "text-destructive" : ""
+              }`}
+            >
+              {money(monthIncomeTotal - monthExpenseTotal)}
+            </p>
+          </div>
+        </div>
+        <div className="lg:col-span-2">
+          <BudgetCard month={month} spent={monthExpenseTotal} />
+        </div>
+      </div>
+
+      {loaded && expenses.length === 0 && income.length === 0 ? (
         <div className="mt-4 sm:mt-6">
           <EmptyState />
         </div>
@@ -188,9 +388,9 @@ function Dashboard() {
             </ul>
           </div>
 
-          <ChartCard title="Expenses by Category">
+          <ChartCard title={`Expenses by Category · ${monthLabel(month)}`}>
             {categories.length === 0 ? (
-              <NoChartData message="No spending to break down yet." />
+              <NoChartData message="No spending to break down for this month." />
             ) : (
               <>
                 <div className="h-56 w-full sm:h-64">
@@ -235,13 +435,13 @@ function Dashboard() {
             )}
           </ChartCard>
 
-          <ChartCard title="Monthly Spending">
-            {!hasMonthData ? (
-              <NoChartData message="No monthly spending recorded yet." />
+          <ChartCard title="Income vs Expenses">
+            {!hasTrendData ? (
+              <NoChartData message="No monthly activity recorded yet." />
             ) : (
               <div className="h-56 w-full sm:h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={months} margin={{ left: -16, right: 4 }}>
+                  <BarChart data={trend} margin={{ left: -16, right: 4 }}>
                     <XAxis
                       dataKey="label"
                       tickLine={false}
@@ -266,7 +466,14 @@ function Dashboard() {
                       formatter={(v: number) => money(v)}
                       contentStyle={tooltipStyle}
                     />
-                    <Bar dataKey="amount" fill="var(--primary)" radius={[8, 8, 0, 0]} />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Bar dataKey="income" name="Income" fill="var(--chart-2)" radius={[8, 8, 0, 0]} />
+                    <Bar
+                      dataKey="expenses"
+                      name="Expenses"
+                      fill="var(--primary)"
+                      radius={[8, 8, 0, 0]}
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

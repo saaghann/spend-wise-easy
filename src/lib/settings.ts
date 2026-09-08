@@ -15,6 +15,7 @@ export type Settings = {
   darkMode: boolean;
   showDecimals: boolean;
   defaultPaymentMethod: string;
+  defaultBudget: number;
 };
 
 const store = createPersistentStore<Settings>("spendwise.settings", {
@@ -22,6 +23,7 @@ const store = createPersistentStore<Settings>("spendwise.settings", {
   darkMode: false,
   showDecimals: false,
   defaultPaymentMethod: "UPI",
+  defaultBudget: 20000,
 });
 
 export const useSettings = () => store.use();
