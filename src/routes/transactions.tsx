@@ -46,7 +46,9 @@ const formatDate = (d: string) =>
 function TransactionsPage() {
   const expenses = useExpenses();
   const income = useIncome();
-  const loaded = useExpensesLoaded() && useIncomeLoaded();
+  const expensesLoaded = useExpensesLoaded();
+  const incomeLoaded = useIncomeLoaded();
+  const loaded = expensesLoaded && incomeLoaded;
   const settings = useSettings();
   const navigate = useNavigate();
 
