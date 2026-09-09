@@ -290,9 +290,9 @@ function TransactionsPage() {
             <Skeleton key={i} className="h-16 w-full rounded-xl" />
           ))}
         </div>
-      ) : expenses.length === 0 ? (
+      ) : expenses.length === 0 && income.length === 0 ? (
         <EmptyState />
-      ) : filtered.length === 0 ? (
+      ) : nothingToShow ? (
         <EmptyState
           title="No matching expenses"
           description="Try changing your search or filters."
@@ -301,9 +301,9 @@ function TransactionsPage() {
           onAction={clearFilters}
         />
       ) : (
-        <>
+        <div className="grid gap-4">
           {/* Desktop table */}
-          <div className="card-surface hidden overflow-hidden md:block">
+          <div className={`card-surface hidden overflow-hidden ${visibleExpenses.length ? "md:block" : ""}`}>
             <table className="w-full text-sm">
               <caption className="sr-only">Your recorded expenses</caption>
               <thead className="bg-muted/60 text-left text-xs text-muted-foreground uppercase">
@@ -329,7 +329,7 @@ function TransactionsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filtered.map((e) => (
+                {visibleExpenses.map((e) => (
                   <tr key={e.id} className="hover:bg-muted/40">
                     <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
                       {formatDate(e.date)}
@@ -355,8 +355,8 @@ function TransactionsPage() {
           </div>
 
           {/* Mobile cards */}
-          <ul className="grid gap-3 md:hidden">
-            {filtered.map((e) => (
+          <ul className={`grid gap-3 md:hidden ${visibleExpenses.length ? "" : "hidden"}`}>
+            {visibleExpenses.map((e) => (
               <li key={e.id} className="card-surface p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -374,7 +374,31 @@ function TransactionsPage() {
               </li>
             ))}
           </ul>
-        </>
+
+          {filteredIncome.length > 0 && (
+            <section className="grid gap-3">
+              <h2 className="text-base font-semibold">Income</h2>
+              <ul className="grid gap-3">
+                {filteredIncome.map((e) => (
+                  <li key={e.id} className="card-surface flex items-center justify-between gap-3 p-4">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold">{e.title}</p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {formatDate(e.date)} · {e.category}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                      +{money(e.amount)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <Link to="/income" className="text-sm font-medium text-primary hover:underline">
+                Manage income
+              </Link>
+            </section>
+          )}
+        </div>
       )}
 
       <ConfirmDialog

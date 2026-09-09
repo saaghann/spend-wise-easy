@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { AppLayout, PageHeader } from "@/components/AppLayout";
 import { ConfirmDialog } from "@/components/DeleteExpenseDialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -15,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { CURRENCIES, setSettings, useSettings } from "@/lib/settings";
 import { clearExpenses, PAYMENT_METHODS, useExpenses } from "@/lib/expenses";
+import { clearIncome, useIncome } from "@/lib/income";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -61,7 +63,10 @@ function Row({
 function SettingsPage() {
   const settings = useSettings();
   const expenses = useExpenses();
+  const income = useIncome();
   const [confirmClear, setConfirmClear] = useState(false);
+  const [budgetDraft, setBudgetDraft] = useState(String(settings.defaultBudget));
+  const [budgetError, setBudgetError] = useState("");
 
   return (
     <AppLayout>
@@ -122,6 +127,39 @@ function SettingsPage() {
                 </SelectContent>
               </Select>
             </Row>
+            <Row
+              htmlFor="default-budget"
+              label="Default monthly budget"
+              hint="Used for any new month until you set a specific budget."
+            >
+              <div className="grid justify-items-end gap-1">
+                <Input
+                  id="default-budget"
+                  type="number"
+                  min="0"
+                  step="1"
+                  inputMode="decimal"
+                  className="min-h-11 w-32"
+                  value={budgetDraft}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setBudgetDraft(v);
+                    const n = Number(v);
+                    if (v.trim() === "" || Number.isNaN(n) || n < 0) {
+                      setBudgetError("Budget must be 0 or greater.");
+                    } else {
+                      setBudgetError("");
+                      setSettings({ defaultBudget: n });
+                    }
+                  }}
+                />
+                {budgetError && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {budgetError}
+                  </p>
+                )}
+              </div>
+            </Row>
             <Row htmlFor="dark-mode" label="Dark mode" hint="Switch to a darker colour scheme.">
               <Switch
                 id="dark-mode"
@@ -136,14 +174,15 @@ function SettingsPage() {
         <section className="card-surface p-4 sm:p-5">
           <h2 className="text-base font-semibold">Data</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            You currently have {expenses.length} saved expense{expenses.length === 1 ? "" : "s"}.
-            Clearing removes them all, including the sample data. This cannot be undone.
+            You currently have {expenses.length} saved expense{expenses.length === 1 ? "" : "s"}{" "}
+            and {income.length} income entr{income.length === 1 ? "y" : "ies"}. Clearing removes
+            them all, including the sample data. This cannot be undone.
           </p>
           <Button
             variant="destructive"
             className="mt-4 min-h-11 w-full sm:w-auto"
             onClick={() => setConfirmClear(true)}
-            disabled={expenses.length === 0}
+            disabled={expenses.length === 0 && income.length === 0}
           >
             Clear all expense data
           </Button>
@@ -158,6 +197,7 @@ function SettingsPage() {
         confirmLabel="Delete All"
         onConfirm={() => {
           clearExpenses();
+          clearIncome();
           setConfirmClear(false);
           toast.success("All expenses deleted.");
         }}
