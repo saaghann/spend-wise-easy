@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { AlertCircle, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { AlertCircle, Download, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout, PageHeader } from "@/components/AppLayout";
 import { EmptyState } from "@/components/EmptyState";
@@ -18,6 +18,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CATEGORIES, deleteExpense, useExpenses, useExpensesLoaded } from "@/lib/expenses";
+import { useIncome, useIncomeLoaded } from "@/lib/income";
+import { exportExpensesCSV, exportIncomeCSV } from "@/lib/csv";
 import { formatMoney, useSettings } from "@/lib/settings";
 
 export const Route = createFileRoute("/transactions")({
@@ -43,7 +45,10 @@ const formatDate = (d: string) =>
 
 function TransactionsPage() {
   const expenses = useExpenses();
-  const loaded = useExpensesLoaded();
+  const income = useIncome();
+  const expensesLoaded = useExpensesLoaded();
+  const incomeLoaded = useIncomeLoaded();
+  const loaded = expensesLoaded && incomeLoaded;
   const settings = useSettings();
   const navigate = useNavigate();
 
@@ -52,17 +57,19 @@ function TransactionsPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [sort, setSort] = useState<"newest" | "oldest">("newest");
+  const [type, setType] = useState<"all" | "expenses" | "income">("all");
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
   const money = (n: number) => formatMoney(n, settings);
   const invalidRange = Boolean(from && to && to < from);
-  const hasFilters = Boolean(query || category !== "all" || from || to);
+  const hasFilters = Boolean(query || category !== "all" || from || to || type !== "all");
 
   const clearFilters = () => {
     setQuery("");
     setCategory("all");
     setFrom("");
     setTo("");
+    setType("all");
   };
 
   const filtered = useMemo(() => {
@@ -78,7 +85,23 @@ function TransactionsPage() {
       .sort((a, b) => (sort === "newest" ? (a.date < b.date ? 1 : -1) : a.date > b.date ? 1 : -1));
   }, [expenses, query, category, from, to, sort, invalidRange]);
 
-  const total = filtered.reduce((s, e) => s + e.amount, 0);
+  const filteredIncome = useMemo(() => {
+    if (invalidRange || type === "expenses") return [];
+    const q = query.trim().toLowerCase();
+    return income
+      .filter((e) =>
+        q ? e.title.toLowerCase().includes(q) || e.notes?.toLowerCase().includes(q) : true,
+      )
+      .filter((e) => (category === "all" ? true : e.category === category))
+      .filter((e) => (from ? e.date >= from : true))
+      .filter((e) => (to ? e.date <= to : true))
+      .sort((a, b) => (sort === "newest" ? (a.date < b.date ? 1 : -1) : a.date > b.date ? 1 : -1));
+  }, [income, query, category, from, to, sort, invalidRange, type]);
+
+  const visibleExpenses = type === "income" ? [] : filtered;
+  const total = visibleExpenses.reduce((s, e) => s + e.amount, 0);
+  const incomeTotal = filteredIncome.reduce((s, e) => s + e.amount, 0);
+  const nothingToShow = visibleExpenses.length === 0 && filteredIncome.length === 0;
 
   const confirmDelete = () => {
     if (!pendingDelete) return;
@@ -114,18 +137,36 @@ function TransactionsPage() {
     <AppLayout>
       <PageHeader
         title="Transactions"
-        subtitle={`${filtered.length} shown · ${money(total)}`}
+        subtitle={`${visibleExpenses.length} expense${
+          visibleExpenses.length === 1 ? "" : "s"
+        } · ${money(total)}${
+          filteredIncome.length ? ` · ${filteredIncome.length} income · ${money(incomeTotal)}` : ""
+        }`}
         action={
-          <Button asChild className="min-h-11 w-full sm:w-auto">
-            <Link to="/add">
-              <Plus className="size-4" aria-hidden="true" /> Add Expense
-            </Link>
-          </Button>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button
+              variant="outline"
+              className="min-h-11"
+              disabled={visibleExpenses.length === 0 && filteredIncome.length === 0}
+              onClick={() => {
+                if (visibleExpenses.length) exportExpensesCSV(visibleExpenses);
+                if (filteredIncome.length) exportIncomeCSV(filteredIncome);
+                toast.success("Exported as CSV.");
+              }}
+            >
+              <Download className="size-4" aria-hidden="true" /> Export CSV
+            </Button>
+            <Button asChild className="min-h-11">
+              <Link to="/add">
+                <Plus className="size-4" aria-hidden="true" /> Add Expense
+              </Link>
+            </Button>
+          </div>
         }
       />
 
       <div className="card-surface mb-4 p-4">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
           <div className="grid gap-2 sm:col-span-2 xl:col-span-1">
             <Label htmlFor="search">Search</Label>
             <div className="relative">
@@ -151,6 +192,20 @@ function TransactionsPage() {
                 </button>
               )}
             </div>
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="type-filter">Type</Label>
+            <Select value={type} onValueChange={(v) => setType(v as typeof type)}>
+              <SelectTrigger id="type-filter" className="min-h-11 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All</SelectItem>
+                <SelectItem value="expenses">Expenses</SelectItem>
+                <SelectItem value="income">Income</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="grid gap-2">
@@ -237,9 +292,9 @@ function TransactionsPage() {
             <Skeleton key={i} className="h-16 w-full rounded-xl" />
           ))}
         </div>
-      ) : expenses.length === 0 ? (
+      ) : expenses.length === 0 && income.length === 0 ? (
         <EmptyState />
-      ) : filtered.length === 0 ? (
+      ) : nothingToShow ? (
         <EmptyState
           title="No matching expenses"
           description="Try changing your search or filters."
@@ -248,9 +303,9 @@ function TransactionsPage() {
           onAction={clearFilters}
         />
       ) : (
-        <>
+        <div className="grid gap-4">
           {/* Desktop table */}
-          <div className="card-surface hidden overflow-hidden md:block">
+          <div className={`card-surface hidden overflow-hidden ${visibleExpenses.length ? "md:block" : ""}`}>
             <table className="w-full text-sm">
               <caption className="sr-only">Your recorded expenses</caption>
               <thead className="bg-muted/60 text-left text-xs text-muted-foreground uppercase">
@@ -276,7 +331,7 @@ function TransactionsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filtered.map((e) => (
+                {visibleExpenses.map((e) => (
                   <tr key={e.id} className="hover:bg-muted/40">
                     <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
                       {formatDate(e.date)}
@@ -302,8 +357,8 @@ function TransactionsPage() {
           </div>
 
           {/* Mobile cards */}
-          <ul className="grid gap-3 md:hidden">
-            {filtered.map((e) => (
+          <ul className={`grid gap-3 md:hidden ${visibleExpenses.length ? "" : "hidden"}`}>
+            {visibleExpenses.map((e) => (
               <li key={e.id} className="card-surface p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -321,7 +376,31 @@ function TransactionsPage() {
               </li>
             ))}
           </ul>
-        </>
+
+          {filteredIncome.length > 0 && (
+            <section className="grid gap-3">
+              <h2 className="text-base font-semibold">Income</h2>
+              <ul className="grid gap-3">
+                {filteredIncome.map((e) => (
+                  <li key={e.id} className="card-surface flex items-center justify-between gap-3 p-4">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold">{e.title}</p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {formatDate(e.date)} · {e.category}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                      +{money(e.amount)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <Link to="/income" className="text-sm font-medium text-primary hover:underline">
+                Manage income
+              </Link>
+            </section>
+          )}
+        </div>
       )}
 
       <ConfirmDialog

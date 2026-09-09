@@ -233,7 +233,7 @@ function IncomePage() {
           </DialogHeader>
           <IncomeForm
             key={editing?.id ?? "new"}
-            initial={editing ?? undefined}
+            {...(editing ? { initial: editing } : {})}
             submitLabel={editing ? "Save changes" : "Add income"}
             onSubmit={(values) => {
               if (editing) {
