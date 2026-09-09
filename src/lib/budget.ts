@@ -45,17 +45,17 @@ export const currentMonth = () => monthKey(new Date());
 
 export function monthLabel(key: string) {
   const [y, m] = key.split("-").map(Number);
-  return new Date(y, (m ?? 1) - 1, 1).toLocaleString("en-IN", { month: "long", year: "numeric" });
+  return new Date(y ?? 1970, (m ?? 1) - 1, 1).toLocaleString("en-IN", { month: "long", year: "numeric" });
 }
 
 export function shortMonthLabel(key: string) {
   const [y, m] = key.split("-").map(Number);
-  return new Date(y, (m ?? 1) - 1, 1).toLocaleString("en-IN", { month: "short" });
+  return new Date(y ?? 1970, (m ?? 1) - 1, 1).toLocaleString("en-IN", { month: "short" });
 }
 
 export function shiftMonth(key: string, delta: number) {
   const [y, m] = key.split("-").map(Number);
-  return monthKey(new Date(y, (m ?? 1) - 1 + delta, 1));
+  return monthKey(new Date(y ?? 1970, (m ?? 1) - 1 + delta, 1));
 }
 
 export function lastMonths(count: number, end = currentMonth()) {
