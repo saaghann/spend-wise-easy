@@ -9,6 +9,7 @@ import {
   TrendingUp,
   BarChart3,
   PieChart,
+  Bot,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
@@ -20,6 +21,7 @@ const NAV = [
   { to: "/income", label: "Income", icon: TrendingUp },
   { to: "/reports", label: "Reports", icon: BarChart3 },
   { to: "/analytics", label: "Analytics", icon: PieChart },
+  { to: "/assistant", label: "AI Assistant", icon: Bot },
   { to: "/add", label: "Add Expense", icon: PlusCircle },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
