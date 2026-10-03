@@ -64,9 +64,22 @@ function AssistantPage() {
   const money = (n: number) => formatMoney(Math.round(n), settings);
 
   useEffect(() => {
-    status().then((r) => setConfigured(r.configured)).catch(() => setConfigured(false));
-  }, [status]);
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), [messages, loading]);
+    let active = true;
+    status()
+      .then((r) => {
+        if (active) setConfigured(r.configured);
+      })
+      .catch(() => {
+        if (active) setConfigured(false);
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages, loading]);
 
   const budget = budgets[month] ?? settings.defaultBudget;
   const context = useMemo(
