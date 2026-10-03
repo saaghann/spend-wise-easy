@@ -33,6 +33,7 @@ import {
 } from "@/lib/budget";
 import { formatMoney, useSettings } from "@/lib/settings";
 import { downloadCSV, toCSV } from "@/lib/csv";
+import { detectAnomalies } from "@/lib/stats";
 import {
   categoryShares,
   inPeriod,
@@ -440,6 +441,46 @@ function AnalyticsPage() {
               </ul>
             </Card>
           </div>
+
+          {(() => {
+            const cards: { label: string; value: string; note: string }[] = [];
+            if (stats.topCategory)
+              cards.push({
+                label: "Biggest Spending Category",
+                value: stats.topCategory.category,
+                note: `${money(stats.topCategory.amount)} · ${shares[0]?.percent.toFixed(1)}% of spending`,
+              });
+            if (stats.largest)
+              cards.push({ label: "Largest Expense", value: money(stats.largest.amount), note: stats.largest.title });
+            if (!isAll(period) && mom.hasPrevious && mom.percent !== null)
+              cards.push({
+                label: "Month-over-Month",
+                value: `${mom.diff >= 0 ? "+" : "−"}${Math.abs(mom.percent).toFixed(1)}%`,
+                note: `${money(Math.abs(mom.diff))} ${mom.diff >= 0 ? "more" : "less"} than last month`,
+              });
+            if (budget > 0)
+              cards.push({ label: "Budget Status", value: statusLabel, note: `${status.percent}% used` });
+            const anomalies = detectAnomalies(expenses, entries);
+            if (anomalies)
+              cards.push({
+                label: "Unusual Spending",
+                value: anomalies.length ? `${anomalies.length} flagged` : "None",
+                note: anomalies[0]
+                  ? `${anomalies[0].title}: ${anomalies[0].ratio}× ${anomalies[0].category} average`
+                  : "Nothing stands out from your usual spending",
+              });
+            return cards.length ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+                {cards.slice(0, 5).map((c) => (
+                  <div key={c.label} className="card-surface min-w-0 p-3.5 sm:p-4">
+                    <p className="text-xs font-medium text-muted-foreground">{c.label}</p>
+                    <p className="mt-1 truncate text-lg font-bold">{c.value}</p>
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">{c.note}</p>
+                  </div>
+                ))}
+              </div>
+            ) : null;
+          })()}
 
           <Card title="Smart Insights">
             <ul className="mt-3 grid gap-2">
