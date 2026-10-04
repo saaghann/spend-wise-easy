@@ -27,7 +27,7 @@ import {
 import { exportIncomeCSV } from "@/lib/csv";
 import { formatMoney, useSettings } from "@/lib/settings";
 
-export const Route = createFileRoute("/income")({
+export const Route = createFileRoute("/_authenticated/income")({
   head: () => ({
     meta: [
       { title: "Income — SpendWise Earnings History" },

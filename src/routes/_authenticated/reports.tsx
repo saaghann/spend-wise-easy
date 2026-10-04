@@ -25,7 +25,7 @@ import { currentMonth, lastMonths, monthLabel, shortMonthLabel } from "@/lib/bud
 import { exportExpensesCSV, exportIncomeCSV } from "@/lib/csv";
 import { formatMoney, useSettings } from "@/lib/settings";
 
-export const Route = createFileRoute("/reports")({
+export const Route = createFileRoute("/_authenticated/reports")({
   head: () => ({
     meta: [
       { title: "Reports — SpendWise Monthly Summary" },

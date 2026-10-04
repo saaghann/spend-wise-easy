@@ -1,4 +1,6 @@
-import { createPersistentStore } from "./store";
+import { supabase } from "@/integrations/supabase/client";
+import { createStore, useDataLoaded } from "./store";
+import { reportDbError } from "./db-error";
 
 export type Expense = {
   id: string;
@@ -47,84 +49,94 @@ export const CATEGORY_COLORS: Record<string, string> = {
 };
 
 const toISODate = (d: Date) => d.toISOString().slice(0, 10);
-const daysAgo = (n: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return toISODate(d);
-};
-
-/** Demo data — delete these rows any time from Settings → Clear all data. */
-export const SAMPLE_EXPENSES: Expense[] = [
-  ["Lunch at cafe", 250, "Food", 0, "UPI"],
-  ["Metro card recharge", 120, "Transportation", 0, "UPI"],
-  ["Sneakers", 1500, "Shopping", 2, "Credit Card"],
-  ["Electricity bill", 2000, "Bills", 4, "Bank Transfer"],
-  ["Movie night", 500, "Entertainment", 6, "Debit Card"],
-  ["Groceries", 1850, "Food", 9, "Cash"],
-  ["Pharmacy", 640, "Healthcare", 14, "UPI"],
-  ["Online course", 1999, "Education", 22, "Credit Card"],
-  ["Weekend trip", 4300, "Travel", 38, "Credit Card"],
-  ["Internet bill", 899, "Bills", 45, "UPI"],
-  ["Dinner with friends", 1240, "Food", 62, "Cash"],
-  ["Cab rides", 760, "Transportation", 75, "UPI"],
-].map(([title, amount, category, ago, pm], i) => ({
-  id: `sample-${i + 1}`,
-  title: title as string,
-  amount: amount as number,
-  category: category as string,
-  date: daysAgo(ago as number),
-  payment_method: pm as string,
-  notes: "",
-  created_at: new Date().toISOString(),
-  updated_at: new Date().toISOString(),
-}));
 
 type ExpensesState = { expenses: Expense[] };
 
-const store = createPersistentStore<ExpensesState>("spendwise.expenses", {
-  expenses: SAMPLE_EXPENSES,
-});
+export const expensesStore = createStore<ExpensesState>({ expenses: [] });
 
-export const useExpenses = () => store.use().expenses;
-export const useExpensesLoaded = () => {
-  store.use();
-  return store.isLoaded();
-};
+export const useExpenses = () => expensesStore.use().expenses;
+export const useExpensesLoaded = () => useDataLoaded();
 
-const commit = (expenses: Expense[]) => store.set({ expenses });
+const sortByDate = (list: Expense[]) =>
+  [...list].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
-export function addExpense(input: Omit<Expense, "id" | "created_at" | "updated_at">) {
-  const now = new Date().toISOString();
-  const expense: Expense = {
-    ...input,
-    id: crypto.randomUUID(),
-    created_at: now,
-    updated_at: now,
+export function rowToExpense(r: Record<string, unknown>): Expense {
+  return {
+    id: String(r.id),
+    title: String(r.title),
+    amount: Number(r.amount),
+    category: String(r.category),
+    date: String(r.date),
+    payment_method: String(r.payment_method),
+    notes: (r.notes as string) ?? "",
+    created_at: String(r.created_at),
+    updated_at: String(r.updated_at),
   };
-  commit([expense, ...store.get().expenses]);
-  return expense;
 }
 
-export function updateExpense(id: string, input: Partial<Expense>) {
-  commit(
-    store
-      .get()
-      .expenses.map((e) =>
-        e.id === id ? { ...e, ...input, updated_at: new Date().toISOString() } : e,
-      ),
-  );
+/** Optimistic add; rolls back and shows a friendly error if saving fails. */
+export async function addExpense(input: Omit<Expense, "id" | "created_at" | "updated_at">) {
+  const now = new Date().toISOString();
+  const expense: Expense = { ...input, notes: input.notes ?? "", id: crypto.randomUUID(), created_at: now, updated_at: now };
+  const prev = expensesStore.get().expenses;
+  expensesStore.set({ expenses: sortByDate([expense, ...prev]) });
+  const { error } = await supabase.from("expenses").insert({
+    id: expense.id, title: expense.title, amount: expense.amount, category: expense.category,
+    date: expense.date, payment_method: expense.payment_method, notes: expense.notes ?? "",
+  });
+  if (error) {
+    expensesStore.set({ expenses: prev });
+    reportDbError("save the expense", error);
+    return false;
+  }
+  return true;
 }
 
-export function deleteExpense(id: string) {
-  commit(store.get().expenses.filter((e) => e.id !== id));
+export async function updateExpense(id: string, input: Partial<Expense>) {
+  const prev = expensesStore.get().expenses;
+  expensesStore.set({
+    expenses: sortByDate(prev.map((e) => (e.id === id ? { ...e, ...input, updated_at: new Date().toISOString() } : e))),
+  });
+  const { title, amount, category, date, payment_method, notes } = { ...prev.find((e) => e.id === id), ...input };
+  const { error } = await supabase
+    .from("expenses")
+    .update({ title, amount, category, date, payment_method, notes: notes ?? "" })
+    .eq("id", id);
+  if (error) {
+    expensesStore.set({ expenses: prev });
+    reportDbError("update the expense", error);
+    return false;
+  }
+  return true;
 }
 
-export function clearExpenses() {
-  commit([]);
+export async function deleteExpense(id: string) {
+  const prev = expensesStore.get().expenses;
+  expensesStore.set({ expenses: prev.filter((e) => e.id !== id) });
+  const { error } = await supabase.from("expenses").delete().eq("id", id);
+  if (error) {
+    expensesStore.set({ expenses: prev });
+    reportDbError("delete the expense", error);
+    return false;
+  }
+  return true;
+}
+
+export async function clearExpenses() {
+  const prev = expensesStore.get().expenses;
+  expensesStore.set({ expenses: [] });
+  const { data } = await supabase.auth.getUser();
+  const { error } = await supabase.from("expenses").delete().eq("user_id", data.user?.id ?? "");
+  if (error) {
+    expensesStore.set({ expenses: prev });
+    reportDbError("delete your expenses", error);
+    return false;
+  }
+  return true;
 }
 
 export function getExpense(id: string) {
-  return store.get().expenses.find((e) => e.id === id);
+  return expensesStore.get().expenses.find((e) => e.id === id);
 }
 
 /* ---------- derived calculations ---------- */

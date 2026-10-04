@@ -13,7 +13,7 @@ import { formatMoney, useSettings } from "@/lib/settings";
 import { buildFinanceContext } from "@/lib/stats";
 import { askAssistant, getAiStatus } from "@/lib/ai.functions";
 
-export const Route = createFileRoute("/assistant")({
+export const Route = createFileRoute("/_authenticated/assistant")({
   head: () => ({
     meta: [
       { title: "AI Assistant — SpendWise" },

@@ -1,4 +1,6 @@
-import { createPersistentStore } from "./store";
+import { supabase } from "@/integrations/supabase/client";
+import { createStore, useDataLoaded } from "./store";
+import { reportDbError } from "./db-error";
 
 export type Income = {
   id: string;
@@ -21,68 +23,84 @@ export const INCOME_CATEGORIES = [
   "Other",
 ] as const;
 
-const toISODate = (d: Date) => d.toISOString().slice(0, 10);
-const monthsAgo = (n: number, day = 5) => {
-  const now = new Date();
-  return toISODate(new Date(now.getFullYear(), now.getMonth() - n, day));
-};
-
-/** Demo data — delete these rows any time from Settings → Clear all data. */
-export const SAMPLE_INCOME: Income[] = [
-  ["Monthly salary", 45000, "Salary", 0],
-  ["Website project", 12000, "Freelance", 0],
-  ["Monthly salary", 45000, "Salary", 1],
-  ["Dividend payout", 3200, "Investment", 1],
-  ["Monthly salary", 45000, "Salary", 2],
-  ["Birthday gift", 2500, "Gift", 2],
-].map(([title, amount, category, ago], i) => ({
-  id: `sample-income-${i + 1}`,
-  title: title as string,
-  amount: amount as number,
-  category: category as string,
-  date: monthsAgo(ago as number),
-  notes: "",
-  created_at: new Date().toISOString(),
-  updated_at: new Date().toISOString(),
-}));
-
 type IncomeState = { income: Income[] };
 
-const store = createPersistentStore<IncomeState>("spendwise.income", {
-  income: SAMPLE_INCOME,
-});
+export const incomeStore = createStore<IncomeState>({ income: [] });
 
-export const useIncome = () => store.use().income;
-export const useIncomeLoaded = () => {
-  store.use();
-  return store.isLoaded();
-};
+export const useIncome = () => incomeStore.use().income;
+export const useIncomeLoaded = () => useDataLoaded();
 
-const commit = (income: Income[]) => store.set({ income });
+const sortByDate = (list: Income[]) =>
+  [...list].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
-export function addIncome(input: Omit<Income, "id" | "created_at" | "updated_at">) {
+export function rowToIncome(r: Record<string, unknown>): Income {
+  return {
+    id: String(r.id),
+    title: String(r.title),
+    amount: Number(r.amount),
+    category: String(r.category),
+    date: String(r.date),
+    notes: (r.notes as string) ?? "",
+    created_at: String(r.created_at),
+    updated_at: String(r.updated_at),
+  };
+}
+
+export async function addIncome(input: Omit<Income, "id" | "created_at" | "updated_at">) {
   const now = new Date().toISOString();
-  const entry: Income = { ...input, id: crypto.randomUUID(), created_at: now, updated_at: now };
-  commit([entry, ...store.get().income]);
-  return entry;
+  const entry: Income = { ...input, notes: input.notes ?? "", id: crypto.randomUUID(), created_at: now, updated_at: now };
+  const prev = incomeStore.get().income;
+  incomeStore.set({ income: sortByDate([entry, ...prev]) });
+  const { error } = await supabase.from("income").insert({
+    id: entry.id, title: entry.title, amount: entry.amount, category: entry.category,
+    date: entry.date, notes: entry.notes ?? "",
+  });
+  if (error) {
+    incomeStore.set({ income: prev });
+    reportDbError("save the income", error);
+    return false;
+  }
+  return true;
 }
 
-export function updateIncome(id: string, input: Partial<Income>) {
-  commit(
-    store
-      .get()
-      .income.map((e) =>
-        e.id === id ? { ...e, ...input, updated_at: new Date().toISOString() } : e,
-      ),
-  );
+export async function updateIncome(id: string, input: Partial<Income>) {
+  const prev = incomeStore.get().income;
+  incomeStore.set({
+    income: sortByDate(prev.map((e) => (e.id === id ? { ...e, ...input, updated_at: new Date().toISOString() } : e))),
+  });
+  const { title, amount, category, date, notes } = { ...prev.find((e) => e.id === id), ...input };
+  const { error } = await supabase.from("income").update({ title, amount, category, date, notes: notes ?? "" }).eq("id", id);
+  if (error) {
+    incomeStore.set({ income: prev });
+    reportDbError("update the income", error);
+    return false;
+  }
+  return true;
 }
 
-export function deleteIncome(id: string) {
-  commit(store.get().income.filter((e) => e.id !== id));
+export async function deleteIncome(id: string) {
+  const prev = incomeStore.get().income;
+  incomeStore.set({ income: prev.filter((e) => e.id !== id) });
+  const { error } = await supabase.from("income").delete().eq("id", id);
+  if (error) {
+    incomeStore.set({ income: prev });
+    reportDbError("delete the income", error);
+    return false;
+  }
+  return true;
 }
 
-export function clearIncome() {
-  commit([]);
+export async function clearIncome() {
+  const prev = incomeStore.get().income;
+  incomeStore.set({ income: [] });
+  const { data } = await supabase.auth.getUser();
+  const { error } = await supabase.from("income").delete().eq("user_id", data.user?.id ?? "");
+  if (error) {
+    incomeStore.set({ income: prev });
+    reportDbError("delete your income", error);
+    return false;
+  }
+  return true;
 }
 
 export function totalOf(entries: { amount: number }[]) {

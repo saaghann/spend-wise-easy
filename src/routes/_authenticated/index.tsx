@@ -49,7 +49,7 @@ import {
 } from "@/lib/budget";
 import { formatMoney, useSettings } from "@/lib/settings";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
     meta: [
       { title: "SpendWise Dashboard — Income, Expenses and Budget" },
