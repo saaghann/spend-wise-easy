@@ -1,47 +1,26 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Tiny persistent store used by SpendWise.
- * Data lives in localStorage today; swap `read`/`write` for API calls later.
+ * Tiny in-memory store. Data is loaded from Lovable Cloud for the signed-in
+ * user (see cloud-data.ts) and cleared on sign-out — never shared between users.
  */
-export function createPersistentStore<T>(key: string, initial: T) {
+export function createStore<T>(initial: T) {
   let value: T = initial;
-  let loaded = false;
   const listeners = new Set<() => void>();
-
-  const notify = () => listeners.forEach((l) => l());
-
-  const load = () => {
-    if (loaded || typeof window === "undefined") return;
-    loaded = true;
-    try {
-      const raw = window.localStorage.getItem(key);
-      value = raw ? ({ ...initial, ...JSON.parse(raw) } as T) : { ...initial };
-    } catch {
-      value = { ...initial };
-    }
-    notify();
+  const subscribe = (l: () => void) => {
+    listeners.add(l);
+    return () => listeners.delete(l);
   };
-
-  const set = (next: T) => {
-    value = next;
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(key, JSON.stringify(next));
-    }
-    notify();
-  };
-
-  const subscribe = (listener: () => void) => {
-    listeners.add(listener);
-    load();
-    return () => listeners.delete(listener);
-  };
-
   return {
     get: () => value,
-    set,
-    subscribe,
-    isLoaded: () => loaded,
+    set: (next: T) => {
+      value = next;
+      listeners.forEach((l) => l());
+    },
+    reset: () => {
+      value = initial;
+      listeners.forEach((l) => l());
+    },
     use: () =>
       useSyncExternalStore(
         subscribe,
@@ -50,3 +29,7 @@ export function createPersistentStore<T>(key: string, initial: T) {
       ),
   };
 }
+
+/** True once the signed-in user's data has been fetched. */
+export const loadedStore = createStore(false);
+export const useDataLoaded = () => loadedStore.use();

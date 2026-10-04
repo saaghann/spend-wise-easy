@@ -1,22 +1,33 @@
-import { createPersistentStore } from "./store";
+import { supabase } from "@/integrations/supabase/client";
+import { createStore } from "./store";
+import { reportDbError } from "./db-error";
 
 type BudgetState = {
   /** month key "YYYY-MM" → budget amount */
   budgets: Record<string, number>;
 };
 
-const store = createPersistentStore<BudgetState>("spendwise.budgets", {
-  budgets: { [new Date().toISOString().slice(0, 7)]: 20000 },
-});
+export const budgetStore = createStore<BudgetState>({ budgets: {} });
 
-export const useBudgets = () => store.use().budgets;
+export const useBudgets = () => budgetStore.use().budgets;
 
-export function setBudget(month: string, amount: number) {
-  store.set({ budgets: { ...store.get().budgets, [month]: amount } });
+export async function setBudget(month: string, amount: number) {
+  const prev = budgetStore.get().budgets;
+  budgetStore.set({ budgets: { ...prev, [month]: amount } });
+  const { data } = await supabase.auth.getUser();
+  const { error } = await supabase
+    .from("budgets")
+    .upsert({ user_id: data.user?.id, month, amount }, { onConflict: "user_id,month" });
+  if (error) {
+    budgetStore.set({ budgets: prev });
+    reportDbError("save the budget", error);
+    return false;
+  }
+  return true;
 }
 
 export function getBudget(month: string, fallback: number) {
-  const value = store.get().budgets[month];
+  const value = budgetStore.get().budgets[month];
   return typeof value === "number" ? value : fallback;
 }
 
