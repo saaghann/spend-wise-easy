@@ -45,7 +45,7 @@ import {
   type TrendMode,
 } from "@/lib/analytics";
 
-export const Route = createFileRoute("/analytics")({
+export const Route = createFileRoute("/_authenticated/analytics")({
   head: () => ({
     meta: [
       { title: "Analytics — SpendWise Spending Insights" },

@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { updateExpense, useExpenses, useExpensesLoaded } from "@/lib/expenses";
 
-export const Route = createFileRoute("/edit/$id")({
+export const Route = createFileRoute("/_authenticated/edit/$id")({
   head: () => ({
     meta: [
       { title: "Edit Expense — SpendWise" },

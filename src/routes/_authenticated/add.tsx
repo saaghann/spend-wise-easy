@@ -4,7 +4,7 @@ import { AppLayout, PageHeader } from "@/components/AppLayout";
 import { ExpenseForm } from "@/components/ExpenseForm";
 import { addExpense } from "@/lib/expenses";
 
-export const Route = createFileRoute("/add")({
+export const Route = createFileRoute("/_authenticated/add")({
   head: () => ({
     meta: [
       { title: "Add Expense — SpendWise" },

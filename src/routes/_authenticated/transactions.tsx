@@ -22,7 +22,7 @@ import { useIncome, useIncomeLoaded } from "@/lib/income";
 import { exportExpensesCSV, exportIncomeCSV } from "@/lib/csv";
 import { formatMoney, useSettings } from "@/lib/settings";
 
-export const Route = createFileRoute("/transactions")({
+export const Route = createFileRoute("/_authenticated/transactions")({
   head: () => ({
     meta: [
       { title: "Transactions — SpendWise Expense History" },

@@ -18,7 +18,7 @@ import { CURRENCIES, setSettings, useSettings } from "@/lib/settings";
 import { clearExpenses, PAYMENT_METHODS, useExpenses } from "@/lib/expenses";
 import { clearIncome, useIncome } from "@/lib/income";
 
-export const Route = createFileRoute("/settings")({
+export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
     meta: [
       { title: "Settings — SpendWise Preferences" },
