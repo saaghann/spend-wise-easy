@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const SYSTEM = `You are the SpendWise assistant. You explain a user's personal spending using ONLY the JSON statistics provided.
 Rules:
@@ -21,11 +22,14 @@ const Input = z.object({
   context: z.record(z.string(), z.unknown()),
 });
 
-export const getAiStatus = createServerFn({ method: "GET" }).handler(async () => ({
+export const getAiStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => ({
   configured: Boolean(process.env["LOVABLE_API_KEY"]),
 }));
 
 export const askAssistant = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => Input.parse(d))
   .handler(async ({ data }) => {
     const apiKey = process.env["LOVABLE_API_KEY"];
