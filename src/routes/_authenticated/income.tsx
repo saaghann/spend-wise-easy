@@ -42,6 +42,8 @@ export const Route = createFileRoute("/_authenticated/income")({
       },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>): { new?: boolean } =>
+    s.new === true || s.new === "true" ? { new: true } : {},
   component: IncomePage,
 });
 
@@ -55,7 +57,8 @@ function IncomePage() {
   const money = (n: number) => formatMoney(n, settings);
 
   const [editing, setEditing] = useState<Income | null>(null);
-  const [adding, setAdding] = useState(false);
+  const search = Route.useSearch();
+  const [adding, setAdding] = useState(Boolean(search.new));
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
   const sorted = useMemo(
