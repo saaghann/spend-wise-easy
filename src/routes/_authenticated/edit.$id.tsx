@@ -46,8 +46,8 @@ function EditExpensePage() {
             <ExpenseForm
               initial={expense}
               submitLabel="Save changes"
-              onSubmit={(values) => {
-                updateExpense(expense.id, values);
+              onSubmit={async (values) => {
+                if (!(await updateExpense(expense.id, values))) return;
                 toast.success("Expense updated successfully.");
                 navigate({ to: "/transactions" });
               }}

@@ -10,7 +10,11 @@ import {
   BarChart3,
   PieChart,
   Bot,
+  LogOut,
 } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { supabase } from "@/integrations/supabase/client";
+import { resetUserData } from "@/lib/cloud-data";
 import { useState, type ReactNode } from "react";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { useDarkModeEffect } from "@/lib/settings";
@@ -37,6 +41,24 @@ function Brand() {
   );
 }
 
+function LogoutButton() {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        resetUserData();
+        await supabase.auth.signOut();
+        navigate({ to: "/auth", replace: true });
+      }}
+      className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <LogOut className="size-4.5" aria-hidden="true" />
+      Log out
+    </button>
+  );
+}
+
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav className="flex flex-col gap-1">
@@ -48,7 +70,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
           activeOptions={{ exact: to === "/" }}
           className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground data-[status=active]:bg-accent data-[status=active]:text-accent-foreground"
         >
-          <Icon className="size-4.5" />
+          <Icon className="size-4.5" aria-hidden="true" />
           {label}
         </Link>
       ))}
@@ -65,7 +87,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col gap-6 border-r border-sidebar-border bg-sidebar p-4 lg:flex">
         <Brand />
         <NavLinks />
-        <p className="mt-auto px-3 text-xs text-muted-foreground">Simple personal expenses</p>
+        <div className="mt-auto">
+          <LogoutButton />
+        </div>
       </aside>
 
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-background/85 px-4 py-3 backdrop-blur lg:hidden">
@@ -82,6 +106,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <div className="mt-4 flex flex-col gap-6">
               <Brand />
               <NavLinks onNavigate={() => setOpen(false)} />
+              <LogoutButton />
             </div>
           </SheetContent>
         </Sheet>
