@@ -103,11 +103,11 @@ function TransactionsPage() {
   const incomeTotal = filteredIncome.reduce((s, e) => s + e.amount, 0);
   const nothingToShow = visibleExpenses.length === 0 && filteredIncome.length === 0;
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!pendingDelete) return;
-    deleteExpense(pendingDelete);
+    const id = pendingDelete;
     setPendingDelete(null);
-    toast.success("Expense deleted successfully.");
+    if (await deleteExpense(id)) toast.success("Expense deleted successfully.");
   };
 
   const actions = (id: string) => (

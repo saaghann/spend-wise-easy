@@ -42,6 +42,8 @@ export const Route = createFileRoute("/_authenticated/income")({
       },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>): { new?: boolean } =>
+    s.new === true || s.new === "true" ? { new: true } : {},
   component: IncomePage,
 });
 
@@ -55,7 +57,8 @@ function IncomePage() {
   const money = (n: number) => formatMoney(n, settings);
 
   const [editing, setEditing] = useState<Income | null>(null);
-  const [adding, setAdding] = useState(false);
+  const search = Route.useSearch();
+  const [adding, setAdding] = useState(Boolean(search.new));
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
   const sorted = useMemo(
@@ -235,12 +238,12 @@ function IncomePage() {
             key={editing?.id ?? "new"}
             {...(editing ? { initial: editing } : {})}
             submitLabel={editing ? "Save changes" : "Add income"}
-            onSubmit={(values) => {
+            onSubmit={async (values) => {
               if (editing) {
-                updateIncome(editing.id, values);
+                if (!(await updateIncome(editing.id, values))) return;
                 toast.success("Income updated successfully.");
               } else {
-                addIncome(values);
+                if (!(await addIncome(values))) return;
                 toast.success("Income added successfully.");
               }
               setAdding(false);
@@ -260,10 +263,10 @@ function IncomePage() {
         title="Delete this income entry?"
         description="This action cannot be undone."
         confirmLabel="Delete"
-        onConfirm={() => {
-          if (pendingDelete) deleteIncome(pendingDelete);
+        onConfirm={async () => {
+          const id = pendingDelete;
           setPendingDelete(null);
-          toast.success("Income deleted successfully.");
+          if (id && (await deleteIncome(id))) toast.success("Income deleted successfully.");
         }}
       />
     </AppLayout>

@@ -31,8 +31,8 @@ function AddExpensePage() {
       <div className="card-surface max-w-2xl p-4 sm:p-6">
         <ExpenseForm
           submitLabel="Add expense"
-          onSubmit={(values) => {
-            addExpense(values);
+          onSubmit={async (values) => {
+            if (!(await addExpense(values))) return;
             toast.success("Expense added successfully.");
             navigate({ to: "/" });
           }}

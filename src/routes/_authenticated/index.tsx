@@ -22,7 +22,7 @@ import {
   Pencil,
 } from "lucide-react";
 import { AppLayout, PageHeader } from "@/components/AppLayout";
-import { EmptyState } from "@/components/EmptyState";
+import { ImportLocalBanner, WelcomeCard } from "@/components/Onboarding";
 import { MonthSelector } from "@/components/MonthSelector";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -240,6 +240,7 @@ function BudgetCard({ month, spent }: { month: string; spent: number }) {
 }
 
 function Dashboard() {
+  const { user } = Route.useRouteContext();
   const expenses = useExpenses();
   const income = useIncome();
   const loaded = useExpensesLoaded();
@@ -285,6 +286,8 @@ function Dashboard() {
           </Button>
         }
       />
+
+      <ImportLocalBanner userId={user.id} />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
@@ -352,7 +355,7 @@ function Dashboard() {
 
       {loaded && expenses.length === 0 && income.length === 0 ? (
         <div className="mt-4 sm:mt-6">
-          <EmptyState />
+          <WelcomeCard />
         </div>
       ) : (
         <div className="mt-4 grid gap-3 sm:mt-6 sm:gap-4 lg:grid-cols-2">
