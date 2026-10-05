@@ -235,12 +235,12 @@ function IncomePage() {
             key={editing?.id ?? "new"}
             {...(editing ? { initial: editing } : {})}
             submitLabel={editing ? "Save changes" : "Add income"}
-            onSubmit={(values) => {
+            onSubmit={async (values) => {
               if (editing) {
-                updateIncome(editing.id, values);
+                if (!(await updateIncome(editing.id, values))) return;
                 toast.success("Income updated successfully.");
               } else {
-                addIncome(values);
+                if (!(await addIncome(values))) return;
                 toast.success("Income added successfully.");
               }
               setAdding(false);
@@ -260,10 +260,10 @@ function IncomePage() {
         title="Delete this income entry?"
         description="This action cannot be undone."
         confirmLabel="Delete"
-        onConfirm={() => {
-          if (pendingDelete) deleteIncome(pendingDelete);
+        onConfirm={async () => {
+          const id = pendingDelete;
           setPendingDelete(null);
-          toast.success("Income deleted successfully.");
+          if (id && (await deleteIncome(id))) toast.success("Income deleted successfully.");
         }}
       />
     </AppLayout>
