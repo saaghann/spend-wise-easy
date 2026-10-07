@@ -15,6 +15,11 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { resetUserData } from "@/lib/cloud-data";
 
+// Capture the landing URL before the auth client reads and clears recovery params from it.
+if (typeof window !== "undefined" && window.location.pathname === "/reset-password" && window.location.hash) {
+  sessionStorage.setItem("spendwise.recoveryHash", window.location.hash);
+}
+
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -127,7 +132,19 @@ function RootComponent() {
   const router = useRouter();
 
   useEffect(() => {
+    // If a recovery link lands on another page (e.g. the site's home URL), send it to the reset page.
+    const h = window.location.hash;
+    if (window.location.pathname !== "/reset-password" && (h.includes("type=recovery") || /error_code=otp_expired/.test(h))) {
+      window.location.replace(`/reset-password${h}`);
+    }
     const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        if (window.location.pathname !== "/reset-password") {
+          sessionStorage.setItem("spendwise.recovery", "1");
+          router.navigate({ to: "/reset-password", replace: true });
+        }
+        return;
+      }
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       if (event === "SIGNED_OUT") {
         // Session ended (logout or expiry): wipe in-memory financial data, gate redirects to /auth.

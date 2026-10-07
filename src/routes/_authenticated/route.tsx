@@ -9,6 +9,12 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async () => {
+    // Password-recovery links that land on a protected page go to the reset page with their params intact.
+    const h = window.location.hash;
+    if (h.includes("type=recovery") || h.includes("error_code=")) {
+      window.location.replace(`/reset-password${h}`);
+      await new Promise(() => {});
+    }
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) throw redirect({ to: "/auth" });
     return { user: data.user };
