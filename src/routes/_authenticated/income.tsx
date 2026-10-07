@@ -43,7 +43,7 @@ export const Route = createFileRoute("/_authenticated/income")({
     ],
   }),
   validateSearch: (s: Record<string, unknown>): { new?: boolean } =>
-    s.new === true || s.new === "true" ? { new: true } : {},
+    s["new"] === true || s["new"] === "true" ? { new: true } : {},
   component: IncomePage,
 });
 

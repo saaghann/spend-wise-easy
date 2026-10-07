@@ -62,15 +62,15 @@ const sortByDate = (list: Expense[]) =>
 
 export function rowToExpense(r: Record<string, unknown>): Expense {
   return {
-    id: String(r.id),
-    title: String(r.title),
-    amount: Number(r.amount),
-    category: String(r.category),
-    date: String(r.date),
-    payment_method: String(r.payment_method),
-    notes: (r.notes as string) ?? "",
-    created_at: String(r.created_at),
-    updated_at: String(r.updated_at),
+    id: String(r["id"]),
+    title: String(r["title"]),
+    amount: Number(r["amount"]),
+    category: String(r["category"]),
+    date: String(r["date"]),
+    payment_method: String(r["payment_method"]),
+    notes: (r["notes"] as string) ?? "",
+    created_at: String(r["created_at"]),
+    updated_at: String(r["updated_at"]),
   };
 }
 
@@ -97,7 +97,7 @@ export async function updateExpense(id: string, input: Partial<Expense>) {
   expensesStore.set({
     expenses: sortByDate(prev.map((e) => (e.id === id ? { ...e, ...input, updated_at: new Date().toISOString() } : e))),
   });
-  const { title, amount, category, date, payment_method, notes } = { ...prev.find((e) => e.id === id), ...input };
+  const { title, amount, category, date, payment_method, notes } = { ...prev.find((e) => e.id === id)!, ...input };
   const { error } = await supabase
     .from("expenses")
     .update({ title, amount, category, date, payment_method, notes: notes ?? "" })

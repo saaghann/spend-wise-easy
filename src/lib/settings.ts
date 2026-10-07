@@ -40,11 +40,11 @@ export const useSettings = () => settingsStore.use();
 export function applyProfile(row: Record<string, unknown> | null) {
   const dark = typeof window !== "undefined" && window.localStorage.getItem(DARK_KEY) === "1";
   settingsStore.set({
-    displayName: (row?.display_name as string) ?? "",
-    currency: (row?.currency as string) ?? DEFAULTS.currency,
-    showDecimals: Boolean(row?.show_decimals ?? DEFAULTS.showDecimals),
-    defaultPaymentMethod: (row?.default_payment_method as string) ?? DEFAULTS.defaultPaymentMethod,
-    defaultBudget: row?.default_budget != null ? Number(row.default_budget) : DEFAULTS.defaultBudget,
+    displayName: (row?.["display_name"] as string) ?? "",
+    currency: (row?.["currency"] as string) ?? DEFAULTS.currency,
+    showDecimals: Boolean(row?.["show_decimals"] ?? DEFAULTS.showDecimals),
+    defaultPaymentMethod: (row?.["default_payment_method"] as string) ?? DEFAULTS.defaultPaymentMethod,
+    defaultBudget: row?.["default_budget"] != null ? Number(row["default_budget"]) : DEFAULTS.defaultBudget,
     darkMode: dark,
   });
 }

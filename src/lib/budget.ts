@@ -17,7 +17,7 @@ export async function setBudget(month: string, amount: number) {
   const { data } = await supabase.auth.getUser();
   const { error } = await supabase
     .from("budgets")
-    .upsert({ user_id: data.user?.id, month, amount }, { onConflict: "user_id,month" });
+    .upsert({ user_id: data.user?.id ?? "", month, amount }, { onConflict: "user_id,month" });
   if (error) {
     budgetStore.set({ budgets: prev });
     reportDbError("save the budget", error);
