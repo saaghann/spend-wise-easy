@@ -94,7 +94,10 @@ function SettingsPage() {
   const saveProfile = async () => {
     const name = nameDraft.trim().slice(0, 80);
     const email = emailDraft.trim();
-    if (!/^\S+@\S+\.\S+$/.test(email)) return toast.error("Please enter a valid email address.");
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+      toast.error("Please enter a valid email address.");
+      return;
+    }
     setProfileBusy(true);
     let ok = true;
     if (name !== settings.displayName) ok = await setSettings({ displayName: name });
