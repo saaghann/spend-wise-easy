@@ -23,6 +23,61 @@ type Status = "checking" | "ready" | "invalid" | "done";
 const RECOVERY_FLAG = "spendwise.recovery";
 
 
+
+type Check = { ok: true } | { ok: false; reason: string };
+let pending: Promise<Check> | null = null;
+
+// Runs once per page load (safe under React's double effects) so a one-time token is never verified twice.
+function verifyRecoveryLink(): Promise<Check> {
+  if (!pending) pending = runVerification().finally(() => setTimeout(() => (pending = null), 0));
+  return pending;
+}
+
+async function runVerification(): Promise<Check> {
+  const url = new URL(window.location.href);
+  const savedHash = sessionStorage.getItem("spendwise.recoveryHash");
+  sessionStorage.removeItem("spendwise.recoveryHash");
+  if (!url.hash && savedHash) url.hash = savedHash;
+  const hash = new URLSearchParams(url.hash.replace(/^#/, ""));
+  const query = url.searchParams;
+  // Remove tokens/codes from the address bar so they are never left visible or shared.
+  if (url.hash || url.search) window.history.replaceState(null, "", url.pathname);
+
+  const expired = "This reset link has expired or was already used. Please request a new one and open the newest email.";
+  const ok = (): Check => {
+    sessionStorage.setItem(RECOVERY_FLAG, "1");
+    return { ok: true };
+  };
+  const fail = (reason: string): Check => {
+    sessionStorage.removeItem(RECOVERY_FLAG);
+    return { ok: false, reason };
+  };
+
+  const errCode = hash.get("error_code") || query.get("error_code");
+  if (errCode || hash.get("error") || query.get("error")) {
+    return fail(errCode === "otp_expired" ? expired : "This reset link is not valid. Please request a new one.");
+  }
+  try {
+    const tokenHash = query.get("token_hash");
+    if (tokenHash && query.get("type") === "recovery") {
+      const { error } = await supabase.auth.verifyOtp({ type: "recovery", token_hash: tokenHash });
+      return error ? fail(expired) : ok();
+    }
+    const code = query.get("code");
+    if (code) {
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      return error ? fail(expired) : ok();
+    }
+    // Implicit flow: the auth client reads #access_token…&type=recovery itself during init.
+    const fromLink = hash.get("type") === "recovery";
+    const { data } = await supabase.auth.getSession();
+    if (data.session && (fromLink || sessionStorage.getItem(RECOVERY_FLAG))) return ok();
+    return fail(fromLink ? expired : "Open the password reset link from your newest email to continue.");
+  } catch {
+    return fail("We couldn't verify your reset link. Please request a new one.");
+  }
+}
+
 function ResetPasswordPage() {
   const navigate = useNavigate();
   const [status, setStatus] = useState<Status>("checking");
@@ -34,75 +89,16 @@ function ResetPasswordPage() {
 
   useEffect(() => {
     let cancelled = false;
-    const url = new URL(window.location.href);
-    const savedHash = sessionStorage.getItem("spendwise.recoveryHash");
-    if (!url.hash && savedHash) url.hash = savedHash;
-    const hash = new URLSearchParams(url.hash.replace(/^#/, ""));
-    const query = url.searchParams;
-
-    // Remove tokens/codes from the address bar so they are never left visible or shared.
-    const cleanUrl = () => {
-      sessionStorage.removeItem("spendwise.recoveryHash");
-      window.history.replaceState(null, "", url.pathname);
-    };
-
-    const fail = (reason: string) => {
+    verifyRecoveryLink().then((r) => {
       if (cancelled) return;
-      sessionStorage.removeItem(RECOVERY_FLAG);
-      setInvalidReason(reason);
-      setStatus("invalid");
-    };
-    const ok = () => {
-      if (cancelled) return;
-      sessionStorage.setItem(RECOVERY_FLAG, "1");
-      setStatus("ready");
-    };
-
-    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY" && session) ok();
+      if (r.ok) setStatus("ready");
+      else {
+        setInvalidReason(r.reason);
+        setStatus("invalid");
+      }
     });
-
-    (async () => {
-      const errCode = hash.get("error_code") || query.get("error_code");
-      const errDesc = hash.get("error_description") || query.get("error_description");
-      if (errCode || errDesc) {
-        cleanUrl();
-        return fail(
-          errCode === "otp_expired"
-            ? "This reset link has expired or was already used. Please request a new one and open the newest email."
-            : "This reset link is not valid. Please request a new one.",
-        );
-      }
-
-      const tokenHash = query.get("token_hash");
-      const code = query.get("code");
-      try {
-        if (tokenHash && query.get("type") === "recovery") {
-          const { error } = await supabase.auth.verifyOtp({ type: "recovery", token_hash: tokenHash });
-          cleanUrl();
-          if (error) return fail("This reset link has expired or was already used. Please request a new one.");
-          return ok();
-        }
-        if (code) {
-          const { error } = await supabase.auth.exchangeCodeForSession(code);
-          cleanUrl();
-          if (error) return fail("This reset link has expired or was already used. Please request a new one.");
-          return ok();
-        }
-        // Implicit flow: the auth client reads #access_token…&type=recovery itself during init.
-        const fromLink = hash.get("type") === "recovery";
-        const { data } = await supabase.auth.getSession();
-        if (fromLink) cleanUrl();
-        if (data.session && (fromLink || sessionStorage.getItem(RECOVERY_FLAG))) return ok();
-        fail("Open the password reset link from your newest email to continue.");
-      } catch {
-        fail("We couldn't verify your reset link. Please request a new one.");
-      }
-    })();
-
     return () => {
       cancelled = true;
-      sub.subscription.unsubscribe();
     };
   }, []);
 
