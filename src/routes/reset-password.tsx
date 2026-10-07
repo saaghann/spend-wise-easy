@@ -36,13 +36,15 @@ function ResetPasswordPage() {
     let cancelled = false;
     const url = new URL(window.location.href);
     const savedHash = sessionStorage.getItem("spendwise.recoveryHash");
-    sessionStorage.removeItem("spendwise.recoveryHash");
     if (!url.hash && savedHash) url.hash = savedHash;
     const hash = new URLSearchParams(url.hash.replace(/^#/, ""));
     const query = url.searchParams;
 
     // Remove tokens/codes from the address bar so they are never left visible or shared.
-    const cleanUrl = () => window.history.replaceState(null, "", url.pathname);
+    const cleanUrl = () => {
+      sessionStorage.removeItem("spendwise.recoveryHash");
+      window.history.replaceState(null, "", url.pathname);
+    };
 
     const fail = (reason: string) => {
       if (cancelled) return;
