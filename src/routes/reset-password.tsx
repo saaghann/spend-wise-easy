@@ -21,8 +21,7 @@ export const Route = createFileRoute("/reset-password")({
 
 type Status = "checking" | "ready" | "invalid" | "done";
 const RECOVERY_FLAG = "spendwise.recovery";
-// Captured at load, before the auth client consumes and clears the URL.
-const INITIAL_URL = typeof window !== "undefined" ? window.location.href : "";
+
 
 function ResetPasswordPage() {
   const navigate = useNavigate();
@@ -35,7 +34,10 @@ function ResetPasswordPage() {
 
   useEffect(() => {
     let cancelled = false;
-    const url = new URL(INITIAL_URL || window.location.href);
+    const url = new URL(window.location.href);
+    const savedHash = sessionStorage.getItem("spendwise.recoveryHash");
+    sessionStorage.removeItem("spendwise.recoveryHash");
+    if (!url.hash && savedHash) url.hash = savedHash;
     const hash = new URLSearchParams(url.hash.replace(/^#/, ""));
     const query = url.searchParams;
 

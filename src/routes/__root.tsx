@@ -15,6 +15,11 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { resetUserData } from "@/lib/cloud-data";
 
+// Capture the landing URL before the auth client reads and clears recovery params from it.
+if (typeof window !== "undefined" && window.location.pathname === "/reset-password" && window.location.hash) {
+  sessionStorage.setItem("spendwise.recoveryHash", window.location.hash);
+}
+
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
