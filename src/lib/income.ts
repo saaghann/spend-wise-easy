@@ -35,14 +35,14 @@ const sortByDate = (list: Income[]) =>
 
 export function rowToIncome(r: Record<string, unknown>): Income {
   return {
-    id: String(r.id),
-    title: String(r.title),
-    amount: Number(r.amount),
-    category: String(r.category),
-    date: String(r.date),
-    notes: (r.notes as string) ?? "",
-    created_at: String(r.created_at),
-    updated_at: String(r.updated_at),
+    id: String(r["id"]),
+    title: String(r["title"]),
+    amount: Number(r["amount"]),
+    category: String(r["category"]),
+    date: String(r["date"]),
+    notes: (r["notes"] as string) ?? "",
+    created_at: String(r["created_at"]),
+    updated_at: String(r["updated_at"]),
   };
 }
 
@@ -68,7 +68,7 @@ export async function updateIncome(id: string, input: Partial<Income>) {
   incomeStore.set({
     income: sortByDate(prev.map((e) => (e.id === id ? { ...e, ...input, updated_at: new Date().toISOString() } : e))),
   });
-  const { title, amount, category, date, notes } = { ...prev.find((e) => e.id === id), ...input };
+  const { title, amount, category, date, notes } = { ...prev.find((e) => e.id === id)!, ...input };
   const { error } = await supabase.from("income").update({ title, amount, category, date, notes: notes ?? "" }).eq("id", id);
   if (error) {
     incomeStore.set({ income: prev });
