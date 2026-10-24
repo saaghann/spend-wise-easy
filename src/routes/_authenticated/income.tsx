@@ -151,7 +151,7 @@ function IncomePage() {
                           size="icon"
                           variant="ghost"
                           aria-label="Edit income"
-                          className="min-h-10 min-w-10"
+                          className="min-h-11 min-w-11"
                           onClick={() => setEditing(e)}
                         >
                           <Pencil className="size-4" aria-hidden="true" />
@@ -160,7 +160,7 @@ function IncomePage() {
                           size="icon"
                           variant="ghost"
                           aria-label="Delete income"
-                          className="min-h-10 min-w-10"
+                          className="min-h-11 min-w-11"
                           onClick={() => setPendingDelete(e.id)}
                         >
                           <Trash2 className="size-4 text-destructive" aria-hidden="true" />
@@ -194,7 +194,7 @@ function IncomePage() {
                       size="icon"
                       variant="ghost"
                       aria-label="Edit income"
-                      className="min-h-10 min-w-10"
+                      className="min-h-11 min-w-11"
                       onClick={() => setEditing(e)}
                     >
                       <Pencil className="size-4" aria-hidden="true" />
@@ -203,7 +203,7 @@ function IncomePage() {
                       size="icon"
                       variant="ghost"
                       aria-label="Delete income"
-                      className="min-h-10 min-w-10"
+                      className="min-h-11 min-w-11"
                       onClick={() => setPendingDelete(e.id)}
                     >
                       <Trash2 className="size-4 text-destructive" aria-hidden="true" />
