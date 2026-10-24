@@ -121,7 +121,7 @@ function AuthPage() {
                 <div className="flex items-center justify-between">
                   <Label htmlFor="password">Password</Label>
                   {mode === "login" && (
-                    <button type="button" className="text-xs font-medium text-primary underline-offset-4 hover:underline" onClick={() => { setMode("forgot"); setError(""); setNotice(""); }}>
+                    <button type="button" className="inline-flex min-h-11 items-center px-1 text-xs font-medium text-primary underline-offset-4 hover:underline" onClick={() => { setMode("forgot"); setError(""); setNotice(""); }}>
                       Forgot password?
                     </button>
                   )}
