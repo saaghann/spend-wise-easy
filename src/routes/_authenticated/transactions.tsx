@@ -116,7 +116,7 @@ function TransactionsPage() {
         size="icon"
         variant="ghost"
         aria-label="Edit expense"
-        className="min-h-11 min-w-11"
+        className="min-h-10 min-w-10"
         onClick={() => navigate({ to: "/edit/$id", params: { id } })}
       >
         <Pencil className="size-4" aria-hidden="true" />
@@ -125,7 +125,7 @@ function TransactionsPage() {
         size="icon"
         variant="ghost"
         aria-label="Delete expense"
-        className="min-h-11 min-w-11"
+        className="min-h-10 min-w-10"
         onClick={() => setPendingDelete(id)}
       >
         <Trash2 className="size-4 text-destructive" aria-hidden="true" />
