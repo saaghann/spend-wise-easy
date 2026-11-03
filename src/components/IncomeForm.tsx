@@ -91,6 +91,7 @@ export function IncomeForm({
           maxLength={80}
           placeholder="e.g. Monthly salary"
           aria-invalid={!!errors.title}
+          aria-describedby={errors.title ? "income-title-error" : undefined}
           className="min-h-11"
           onChange={(e) => setTitle(e.target.value)}
         />
@@ -116,6 +117,7 @@ export function IncomeForm({
               placeholder="0"
               value={amount}
               aria-invalid={!!errors.amount}
+              aria-describedby={errors.amount ? "income-amount-error" : undefined}
               className="min-h-11 pl-8"
               onChange={(e) => setAmount(e.target.value)}
             />
@@ -130,6 +132,7 @@ export function IncomeForm({
             type="date"
             value={date}
             aria-invalid={!!errors.date}
+            aria-describedby={errors.date ? "income-date-error" : undefined}
             className="min-h-11"
             onChange={(e) => setDate(e.target.value)}
           />
@@ -142,6 +145,7 @@ export function IncomeForm({
             <SelectTrigger
               id="income-category"
               aria-invalid={!!errors.category}
+              aria-describedby={errors.category ? "income-category-error" : undefined}
               className="min-h-11 w-full"
             >
               <SelectValue placeholder="Select source type" />

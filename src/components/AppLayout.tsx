@@ -97,7 +97,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger
             aria-label="Open menu"
-            className="rounded-lg border border-border p-2 text-foreground"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border p-2 text-foreground"
           >
             <Menu className="size-5" />
           </SheetTrigger>

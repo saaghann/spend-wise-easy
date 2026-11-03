@@ -17,7 +17,7 @@ export function MonthSelector({
         size="icon"
         variant="ghost"
         aria-label="Previous month"
-        className="size-9"
+        className="min-h-11 min-w-11"
         onClick={() => onChange(shiftMonth(month, -1))}
       >
         <ChevronLeft className="size-4" aria-hidden="true" />
@@ -28,7 +28,7 @@ export function MonthSelector({
         variant="ghost"
         aria-label="Next month"
         disabled={atCurrent}
-        className="size-9"
+        className="min-h-11 min-w-11"
         onClick={() => onChange(shiftMonth(month, 1))}
       >
         <ChevronRight className="size-4" aria-hidden="true" />
