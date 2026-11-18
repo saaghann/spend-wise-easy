@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+Keep privileged account deletion sequencing in a server-only helper invoked with the authenticated middleware's caller ID, so every cleanup stage can be verified without exposing admin access.

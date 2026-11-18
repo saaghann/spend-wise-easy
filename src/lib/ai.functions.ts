@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assistantInputSchema } from "@/lib/ai-input";
+import { buildAuthenticatedFinanceContext } from "@/lib/ai-context";
 
 const SYSTEM = `You are the SpendWise assistant. You explain a user's personal spending using ONLY the JSON statistics provided.
 Rules:
@@ -14,14 +15,6 @@ Rules:
 - Use the conversation history to resolve follow-ups like "that" or "last month".
 - Unusual expenses are only "higher than usual", never fraud or problems.`;
 
-const Input = z.object({
-  messages: z
-    .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(4000) }))
-    .min(1)
-    .max(30),
-  context: z.record(z.string(), z.unknown()),
-});
-
 export const getAiStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async () => ({
@@ -30,14 +23,36 @@ export const getAiStatus = createServerFn({ method: "GET" })
 
 export const askAssistant = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => Input.parse(d))
-  .handler(async ({ data }) => {
+  .inputValidator((d: unknown) => assistantInputSchema.parse(d))
+  .handler(async ({ data, context }) => {
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) return { ok: false as const, error: "not_configured" };
 
+    const { supabase } = context;
+    const [expenseResult, incomeResult, budgetResult, profileResult] = await Promise.all([
+      supabase
+        .from("expenses")
+        .select("id, title, amount, category, date, payment_method"),
+      supabase.from("income").select("title, amount, category, date"),
+      supabase.from("budgets").select("amount").eq("month", data.month).maybeSingle(),
+      supabase.from("profiles").select("currency, default_budget").maybeSingle(),
+    ]);
+    if (expenseResult.error || incomeResult.error || budgetResult.error || profileResult.error) {
+      console.error("AI finance context query failed");
+      return { ok: false as const, error: "unavailable" };
+    }
+
+    const financeContext = buildAuthenticatedFinanceContext({
+      expenses: expenseResult.data ?? [],
+      income: incomeResult.data ?? [],
+      month: data.month,
+      budget: budgetResult.data?.amount ?? null,
+      profile: profileResult.data,
+    });
+
     const input = [
       { role: "system", content: SYSTEM },
-      { role: "system", content: `User statistics (JSON):\n${JSON.stringify(data.context)}` },
+      { role: "system", content: `User statistics (JSON):\n${JSON.stringify(financeContext)}` },
       ...data.messages.map((m) => ({ role: m.role, content: m.content })),
     ];
 

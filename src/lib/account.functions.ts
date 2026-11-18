@@ -7,13 +7,22 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    for (const table of ["expenses", "income", "budgets"] as const) {
-      const { error } = await supabaseAdmin.from(table).delete().eq("user_id", userId);
-      if (error) return { ok: false as const };
-    }
-    await supabaseAdmin.from("profiles").delete().eq("id", userId);
-    const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
-    if (error) {
+    const { deleteAccountData } = await import("@/lib/account-deletion.server");
+    const ok = await deleteAccountData(userId, {
+      deleteRows: async (table, ownerId) => {
+        const { error } = await supabaseAdmin.from(table).delete().eq("user_id", ownerId);
+        return { error };
+      },
+      deleteProfile: async (ownerId) => {
+        const { error } = await supabaseAdmin.from("profiles").delete().eq("id", ownerId);
+        return { error };
+      },
+      deleteAuthUser: async (ownerId) => {
+        const { error } = await supabaseAdmin.auth.admin.deleteUser(ownerId);
+        return { error };
+      },
+    });
+    if (!ok) {
       console.error("account deletion failed");
       return { ok: false as const };
     }

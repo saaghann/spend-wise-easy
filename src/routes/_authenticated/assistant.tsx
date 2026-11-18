@@ -91,7 +91,12 @@ function AssistantPage() {
     setLoading(true);
     setError(null);
     try {
-      const r = await ask({ data: { messages: history, context } });
+      const r = await ask({
+        data: {
+          month,
+          messages: history.filter((message) => message.role === "user").slice(-30),
+        },
+      });
       if (r.ok) setMessages([...history, { role: "assistant", content: r.text }]);
       else setError(r.error);
     } catch {
@@ -116,13 +121,13 @@ function AssistantPage() {
     try {
       const r = await ask({
         data: {
+          month,
           messages: [
             {
               role: "user",
               content: `Write a concise monthly summary for ${monthLabel(month)}: 3–4 short sentences explaining income vs expenses, top category, budget status, month-over-month change, and any notable pattern or unusual expense. Facts only.`,
             },
           ],
-          context,
         },
       });
       setSummary(r.ok ? { text: r.text } : { error: r.error });

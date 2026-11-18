@@ -1,7 +1,8 @@
 /** Tiny CSV helper used by the export buttons. */
 function escapeCell(value: unknown) {
-  const text = value === undefined || value === null ? "" : String(value);
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  let text = value === undefined || value === null ? "" : String(value);
+  if (/^[\u0000-\u0020]*[=+\-@]/.test(text)) text = `'${text}`;
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 export function toCSV(headers: string[], rows: unknown[][]) {
