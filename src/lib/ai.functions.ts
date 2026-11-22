@@ -33,7 +33,7 @@ export const askAssistant = createServerFn({ method: "POST" })
       supabase
         .from("expenses")
         .select("id, title, amount, category, date, payment_method"),
-      supabase.from("income").select("title, amount, category, date"),
+      supabase.from("income").select("id, title, amount, category, date"),
       supabase.from("budgets").select("amount").eq("month", data.month).maybeSingle(),
       supabase.from("profiles").select("currency, default_budget").maybeSingle(),
     ]);
