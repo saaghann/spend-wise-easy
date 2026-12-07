@@ -6,6 +6,7 @@
 - [x] Report checks, dependency advisories, limitations, and required manual verification.
 
 # GitHub and Documentation Preparation
-- [ ] Audit the real stack, routes, data model, environment-variable usage, deployment config, and Git ignore rules.
-- [ ] Write an accurate portfolio-ready README and safe `.env.example`; harden `.gitignore` without exposing credentials.
-- [ ] Verify only documentation and safety files changed, inspect the final worktree, and report remaining publication tasks.
+- [x] Audit the real stack, routes, data model, environment-variable usage, deployment config, and Git ignore rules.
+- [x] Write the portfolio README and safe `.env.example` placeholders.
+- [ ] Update non-`.env` secret/build ignore patterns; the platform blocks edits, so this is waiting on the user's manual change.
+- [x] Verify documentation and safety changes, inspect the final worktree, and report remaining publication tasks.

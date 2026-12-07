@@ -76,6 +76,7 @@ The financial tables include an owner `user_id`. Row-level security policies lim
 ## Authentication and security
 
 - Authentication is handled by the configured Lovable Cloud Auth service through the generated JavaScript client; the application implements email/password sign-up, sign-in, confirmation messaging, and password recovery.
+- Email/password availability, confirmation delivery, and allowed recovery redirect origins depend on the managed Auth configuration; these settings are not defined by source code alone.
 - Private pages are gated by an authenticated layout. Server functions that access private data also verify the bearer session; route guards alone are not treated as the data-security boundary.
 - Browser database access uses the publishable key and relies on row-level security for owner isolation. The service-role key is used only by the server-side account-deletion path and must never be exposed as a `VITE_` variable.
 - The AI endpoint accepts bounded user messages, obtains financial records through the authenticated caller's RLS-scoped database client, and computes its context on the server. The AI context omits record IDs, notes, and personal transaction names; AI requests are sent with provider-side storage disabled. Chat history is held in page memory, not saved as an application conversation.
@@ -106,9 +107,9 @@ bun install
 cp .env.example .env.local
 ```
 
-Replace the placeholders in the ignored local environment file with the correct values for your development environment. Do not commit `.env`, `.env.local`, or any secret-bearing file. The `VITE_` variables are public browser configuration; all other credentials must remain server-side. The application cannot access a secret merely because it appears in `.env.example`.
+Replace the placeholders in `.env.local` with the correct values for your development environment; the existing `*.local` ignore rule covers that file. The workspace-managed root `.env` remains tracked by platform policy; its reviewed revisions contain only public project configuration and publishable-key variables. Never add private credentials to that file. The `VITE_` variables are public browser configuration; all other credentials must remain server-side. The application cannot access a secret merely because it appears in `.env.example`.
 
-For a Lovable Cloud deployment, use the platform's managed backend configuration for server-only values. Do not put an administrative key or AI key in browser variables, source code, screenshots, or Git history. Auth confirmation and password-recovery links also require the active app origin to be permitted by the configured Auth redirect settings.
+For a Lovable Cloud deployment, use the platform's managed backend configuration for server-only values. Do not put an administrative key or AI key in browser variables, source code, screenshots, or Git history. Auth confirmation and password-recovery links also require the active app origin to be permitted by the configured Auth redirect settings. Use `.env.local` for local overrides.
 
 ### Run locally
 
