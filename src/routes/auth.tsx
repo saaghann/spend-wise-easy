@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { emailAddressSchema, MAX_EMAIL_LENGTH } from "@/lib/email-validation";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
@@ -54,17 +55,19 @@ function AuthPage() {
     e.preventDefault();
     setError("");
     setNotice("");
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError("Please enter a valid email address.");
+    const parsedEmail = emailAddressSchema.safeParse(email);
+    if (!parsedEmail.success) return setError("Please enter a valid email address.");
+    const normalizedEmail = parsedEmail.data;
     if (mode !== "forgot" && password.length < 8) return setError("Password must be at least 8 characters.");
     setBusy(true);
     try {
       if (mode === "login") {
-        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        const { error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
         if (error) return setError(friendly(error.message));
         navigate({ to: "/", replace: true });
       } else if (mode === "signup") {
         const { error } = await supabase.auth.signUp({
-          email: email.trim(),
+          email: normalizedEmail,
           password,
           options: { emailRedirectTo: window.location.origin, data: { display_name: name.trim().slice(0, 80) } },
         });
@@ -73,7 +76,7 @@ function AuthPage() {
         setMode("login");
         setPassword("");
       } else {
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
           redirectTo: `${window.location.origin}/reset-password`,
         });
         if (error) return setError(friendly(error.message));
@@ -114,7 +117,7 @@ function AuthPage() {
             )}
             <div className="grid gap-1.5">
               <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" className="min-h-11" value={email} autoComplete="email" required onChange={(e) => setEmail(e.target.value)} />
+              <Input id="email" type="email" className="min-h-11" value={email} maxLength={MAX_EMAIL_LENGTH} autoComplete="email" required onChange={(e) => setEmail(e.target.value)} />
             </div>
             {mode !== "forgot" && (
               <div className="grid gap-1.5">

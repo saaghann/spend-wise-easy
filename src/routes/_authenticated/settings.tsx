@@ -31,6 +31,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { deleteMyAccount } from "@/lib/account.functions";
 import { resetUserData } from "@/lib/cloud-data";
+import { emailAddressSchema, MAX_EMAIL_LENGTH } from "@/lib/email-validation";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
@@ -93,11 +94,12 @@ function SettingsPage() {
 
   const saveProfile = async () => {
     const name = nameDraft.trim().slice(0, 80);
-    const email = emailDraft.trim();
-    if (!/^\S+@\S+\.\S+$/.test(email)) {
+    const parsedEmail = emailAddressSchema.safeParse(emailDraft);
+    if (!parsedEmail.success) {
       toast.error("Please enter a valid email address.");
       return;
     }
+    const email = parsedEmail.data;
     setProfileBusy(true);
     let ok = true;
     if (name !== settings.displayName) ok = await setSettings({ displayName: name });
@@ -142,7 +144,7 @@ function SettingsPage() {
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="profile-email">Email address</Label>
-              <Input id="profile-email" type="email" autoComplete="email" className="min-h-11" value={emailDraft} onChange={(e) => setEmailDraft(e.target.value)} />
+              <Input id="profile-email" type="email" autoComplete="email" maxLength={MAX_EMAIL_LENGTH} className="min-h-11" value={emailDraft} onChange={(e) => setEmailDraft(e.target.value)} />
             </div>
           </div>
           <Button className="mt-4 min-h-11 w-full sm:w-auto" onClick={saveProfile} disabled={profileBusy}>

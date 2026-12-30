@@ -4,6 +4,33 @@ import { buildAuthenticatedFinanceContext } from "@/lib/ai-context";
 import { assistantInputSchema } from "@/lib/ai-input";
 import { accountDataTables, deleteAccountData } from "@/lib/account-deletion.server";
 import { toCSV } from "@/lib/csv";
+import { emailAddressSchema, MAX_EMAIL_LENGTH } from "@/lib/email-validation";
+
+describe("bounded email validation for authentication and profile settings", () => {
+  it("accepts normal addresses and trims surrounding whitespace", () => {
+    assert.deepEqual(emailAddressSchema.safeParse(" rupam@example.com ").data, "rupam@example.com");
+  });
+
+  it("rejects malformed addresses without accepting repeated separators", () => {
+    for (const email of [
+      "",
+      "missing-at.example.com",
+      "many@@example.com",
+      "a..b@example.com",
+      "a@-example.com",
+      "a@example..com",
+      "a@exam\nple.com",
+    ]) {
+      assert.equal(emailAddressSchema.safeParse(email).success, false, `accepted malformed address: ${email}`);
+    }
+  });
+
+  it("rejects oversized input before validating its format", () => {
+    const oversizedMalformedEmail = `${"a".repeat(MAX_EMAIL_LENGTH)}${"@".repeat(10_000)}.com`;
+    assert.equal(emailAddressSchema.safeParse(oversizedMalformedEmail).success, false);
+    assert.equal(emailAddressSchema.safeParse(`a@${"b".repeat(MAX_EMAIL_LENGTH)}.com`).success, false);
+  });
+});
 
 describe("assistant request validation", () => {
   it("accepts user messages and rejects unsupported roles", () => {
